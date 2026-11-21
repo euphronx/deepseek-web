@@ -81,21 +81,29 @@ const authHeaders = (apiKey: string): Record<string, string> => ({
 /**
  * 用 GET /models 校验 API Key（不产生费用）。
  *
- * `baseUrl` 用于校验尚未保存的地址：设置页里改完地址还没保存就要验 Key，
- * 否则会拿旧地址去验，改完地址的用户会看到莫名其妙的失败。
- * 传空串按未声明处理，回落到当前生效的地址。
+ * `baseUrl` 是设置页里正在编辑、还没保存的地址，由调用方规范化后传入；
+ * 传空串表示用当前生效的地址。
+ *
+ * 200 不等于拿到了 API：SPA 托管会把任意路径回退成首页，返回 200 + HTML。
+ * 这种响应必须判成失败，否则 Key 会被当成有效存下来，之后的对话只会报
+ * 一个莫名其妙的「服务器繁忙」。
  */
 export const verifyApiKey = async (
   apiKey: string,
-  signal?: AbortSignal,
-  baseUrl?: string
+  baseUrl: string,
+  signal?: AbortSignal
 ): Promise<void> => {
-  const origin = baseUrl?.trim() || getApiBaseUrl()
-  await request(`${origin}/models`, {
+  const response = await request(`${baseUrl || getApiBaseUrl()}/models`, {
     method: 'GET',
     headers: authHeaders(apiKey),
     signal,
   })
+  const text = await response.text()
+  try {
+    JSON.parse(text)
+  } catch {
+    throw new ApiError('protocol', { key: 'apiKeyNotJson' })
+  }
 }
 
 /**

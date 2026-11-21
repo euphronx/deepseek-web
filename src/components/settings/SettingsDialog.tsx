@@ -23,6 +23,7 @@ import {
 import { useChatStore } from '../../services/chat/store.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
+import { isInsecureBaseUrl, normalizeBaseUrl } from '../../services/providerUrl.js'
 import {
   ALL_EFFORTS,
   isBuiltinProvider,
@@ -552,7 +553,14 @@ const ProviderForm = ({
     setDraft((value) => ({ ...value, ...patch }))
     setSaveError(null)
   }
-  const baseUrl = draft.baseUrl.trim()
+  /**
+   * 保存时落盘的地址：先规范化再写，末尾斜杠、误填的 /chat/completions 都在这步去掉。
+   * 留空表示用内置默认地址，不算格式错误。
+   */
+  const baseUrl = normalizeBaseUrl(draft.baseUrl)
+  const baseUrlInvalid = draft.baseUrl.trim() !== '' && baseUrl === ''
+  /** 地址改过要重新校验：同一个 Key 会被发到另一台服务器上 */
+  const baseUrlChanged = baseUrl !== normalizeBaseUrl(provider.baseUrl)
 
   /**
    * Key 的编辑态，照原 ApiKeyField 的做法：
@@ -578,9 +586,10 @@ const ProviderForm = ({
   const nextApiKey = keyEditing ? keyDraft.trim() : savedKey
 
   /**
-   * 保存：填了 Key 就先校验，通过才落盘。
+   * 保存：填了 Key 或改了地址就先校验，通过才落盘。
    * 与原实现一致——验证是保存的一部分，不是一个独立步骤；
-   * 校验用的是表单里正在编辑的地址，不是已保存的那个。
+   * 校验用的是表单里正在编辑的（已规范化的）地址，不是已保存的那个。
+   * 地址变了也要验：否则同一个 Key 会在没人察觉的情况下被发到新地址。
    */
   const submit = async () => {
     if (saving) {
@@ -594,13 +603,18 @@ const ProviderForm = ({
     if (models.length === 0) {
       return
     }
+    // 地址规范化不出来就不保存：拼成请求地址必然出错，Key 还可能落到别的站点
+    if (baseUrlInvalid) {
+      setSaveError(t('providerBaseUrlInvalid'))
+      return
+    }
     setSaveError(null)
-    // 已经有保存过的 Key 且这次没改，就不重复校验
+    // 已经有保存过的 Key 且这次没改、地址也没动，就不重复校验
     const changed = keyEditing && keyDraft.trim() !== savedKey
-    if (nextApiKey && changed) {
+    if (nextApiKey && (changed || baseUrlChanged)) {
       setSaving(true)
       try {
-        await verifyApiKey(nextApiKey, undefined, baseUrl)
+        await verifyApiKey(nextApiKey, baseUrl)
       } catch (error) {
         setSaving(false)
         setSaveError(
@@ -672,13 +686,21 @@ const ProviderForm = ({
             value={draft.baseUrl}
             onChange={(event) => update({ baseUrl: event.target.value })}
           />
+          {/* 改地址等于把同一个 Key 交给另一台服务器，保存前先说清楚 */}
+          {baseUrlChanged && savedKey ? (
+            <span className={styles.formHint}>{t('providerBaseUrlMoved')}</span>
+          ) : null}
+          {isInsecureBaseUrl(baseUrl) ? (
+            <span className={styles.verifyError}>{t('providerBaseUrlInsecure')}</span>
+          ) : null}
         </label>
         <div className={styles.formField}>
           <span className={styles.formLabel}>{t('modelApiKeyLabel')}</span>
           {/* 已保存就只显示掩码，点编辑才出现空输入框——不把 Key 原文回填 */}
           {savedKey && !keyEditing ? (
             <div className={styles.apiKeySaved}>
-              <span className={styles.apiKeyMask}>{'*'.repeat(savedKey.length)}</span>
+              {/* 固定长度掩码：按真实长度显示星号会泄露 Key 有几个字符 */}
+              <span className={styles.apiKeyMask}>{'*'.repeat(8)}</span>
               <IconButton
                 tone="primary"
                 icon={<IconEditOutline16 />}

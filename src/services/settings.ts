@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
+import { isOfficialBaseUrl, normalizeBaseUrl } from './providerUrl.js'
 
 export type Locale = 'zh-CN' | 'en-US'
 
@@ -352,8 +353,9 @@ export const getActiveModelProfile = (): ModelProfile => {
 /** 当前供应商的 API Key；请求、上传、语音都用它 */
 export const getApiKey = (): string => getActiveProvider().apiKey
 
-/** 当前供应商的 API 根地址；留空时用构建期默认值 */
-export const getApiBaseUrl = (): string => getActiveProvider().baseUrl.trim() || __API_ORIGIN__
+/** 当前供应商的 API 根地址；留空或用不了时用构建期默认值 */
+export const getApiBaseUrl = (): string =>
+  normalizeBaseUrl(getActiveProvider().baseUrl) || __API_ORIGIN__
 
 /**
  * 一次请求要用的凭据与地址。
@@ -364,10 +366,10 @@ export const getApiBaseUrl = (): string => getActiveProvider().baseUrl.trim() ||
  */
 export type ApiConnection = { apiKey: string; baseUrl: string }
 
-/** 由某个 provider 取出 connection；留空地址同样回落到默认地址 */
+/** 由某个 provider 取出 connection；地址按同一套规则规范化后使用 */
 export const connectionOf = (provider: ModelProvider): ApiConnection => ({
   apiKey: provider.apiKey,
-  baseUrl: provider.baseUrl.trim() || __API_ORIGIN__,
+  baseUrl: normalizeBaseUrl(provider.baseUrl) || __API_ORIGIN__,
 })
 
 /** 当前生效的 connection 快照 */
@@ -380,11 +382,11 @@ export const getActiveModel = (): string => getActiveModelProfile().id
  * 是否为 DeepSeek 官方供应商。
  * 只有官方支持这套扩展：联网搜索 / 读链接工具、safety_check、
  * title、latest_reminder 角色、以及 beta 端点的续写。
- * 地址留空（内置默认）或指向 api.deepseek.com 的都算。
+ * 地址留空（用内置默认地址）或恰好指向 api.deepseek.com 的都算。
  */
 export const isDeepSeekProvider = (provider: ModelProvider): boolean => {
-  const base = provider.baseUrl.trim().toLowerCase()
-  return base === '' || base.includes('api.deepseek.com')
+  const base = normalizeBaseUrl(provider.baseUrl)
+  return base === '' || isOfficialBaseUrl(base)
 }
 
 /** 当前供应商是否支持 DeepSeek 扩展能力 */
@@ -468,14 +470,15 @@ const persistProviders = (providers: ModelProvider[]) => {
   useSettings.setState({ providers })
 }
 
-/** 新增或更新一个 provider（按 id 匹配） */
+/** 新增或更新一个 provider（按 id 匹配）；地址落盘前统一规范化 */
 export const saveProvider = (provider: ModelProvider) => {
   const { providers } = useSettings.getState()
-  const exists = providers.some((item) => item.id === provider.id)
+  const next = { ...provider, baseUrl: normalizeBaseUrl(provider.baseUrl) }
+  const exists = providers.some((item) => item.id === next.id)
   persistProviders(
     exists
-      ? providers.map((item) => (item.id === provider.id ? provider : item))
-      : [...providers, provider]
+      ? providers.map((item) => (item.id === next.id ? next : item))
+      : [...providers, next]
   )
 }
 
