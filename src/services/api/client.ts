@@ -1,5 +1,5 @@
 import { translate, type TranslationMessage } from '../../i18n/index.js'
-import { getApiBaseUrl } from '../settings.js'
+import { getApiBaseUrl, type ApiConnection } from '../settings.js'
 import { readChatChunk } from './parseChunk.js'
 import { readServerSentEvents } from './sse.js'
 import type { ApiErrorBody, ChatChunk, ChatRequest, FileObject, FilePurpose } from './types.js'
@@ -101,9 +101,10 @@ export const verifyApiKey = async (
 /**
  * POST /files 上传附件（不设过期时间，会话里的历史附件一直可用）。
  * purpose 必填，且必须排在 file 之前；顺序颠倒服务端会拒绝。
+ * 地址与 Key 都取调用方传入的 connection，不在发请求时回头读设置。
  */
 export const uploadFile = async (
-  apiKey: string,
+  connection: ApiConnection,
   file: File,
   purpose: FilePurpose,
   signal?: AbortSignal
@@ -111,9 +112,9 @@ export const uploadFile = async (
   const form = new FormData()
   form.append('purpose', purpose)
   form.append('file', file)
-  const response = await request(`${getApiBaseUrl()}/files`, {
+  const response = await request(`${connection.baseUrl}/files`, {
     method: 'POST',
-    headers: authHeaders(apiKey),
+    headers: authHeaders(connection.apiKey),
     body: form,
     signal,
   })
@@ -121,30 +122,30 @@ export const uploadFile = async (
 }
 
 /** DELETE /files/{file_id} */
-export const deleteFile = async (apiKey: string, fileId: string): Promise<void> => {
-  await request(`${getApiBaseUrl()}/files/${encodeURIComponent(fileId)}`, {
+export const deleteFile = async (connection: ApiConnection, fileId: string): Promise<void> => {
+  await request(`${connection.baseUrl}/files/${encodeURIComponent(fileId)}`, {
     method: 'DELETE',
-    headers: authHeaders(apiKey),
+    headers: authHeaders(connection.apiKey),
   })
 }
 
 /**
  * POST /chat/completions，续写时用 /beta/chat/completions，逐个产出流式 chunk。
- * 地址取当前配置的端点，因此可以指向任何 OpenAI 兼容服务。
+ * 地址与 Key 取调用方传入的 connection，因此一整轮对话固定用开始时的供应商。
  * 以 `data: [DONE]` 结束；保活注释、无法解析的内容不产出；中止请求时抛出 signal 的 AbortError。
  */
 export async function* streamChat(
-  apiKey: string,
+  connection: ApiConnection,
   body: ChatRequest,
   signal: AbortSignal,
   /** 末尾 assistant 带 prefix 时服务端只接受 beta 端点 */
   beta = false
 ): AsyncGenerator<ChatChunk> {
-  const base = getApiBaseUrl()
+  const base = connection.baseUrl
   const response = await request(`${beta ? `${base}/beta` : base}/chat/completions`, {
     method: 'POST',
     headers: {
-      ...authHeaders(apiKey),
+      ...authHeaders(connection.apiKey),
       'Content-Type': 'application/json',
       Accept: 'text/event-stream',
     },

@@ -355,6 +355,24 @@ export const getApiKey = (): string => getActiveProvider().apiKey
 /** 当前供应商的 API 根地址；留空时用构建期默认值 */
 export const getApiBaseUrl = (): string => getActiveProvider().baseUrl.trim() || __API_ORIGIN__
 
+/**
+ * 一次请求要用的凭据与地址。
+ *
+ * 两者必须出自同一个 provider 的同一次读取。上传会排队、补传可能几十秒，
+ * 如果在发请求那一刻才分别去读「当前 Key」和「当前地址」，中途切换供应商
+ * 就会把 A 的 Key 打到 B 的地址上。
+ */
+export type ApiConnection = { apiKey: string; baseUrl: string }
+
+/** 由某个 provider 取出 connection；留空地址同样回落到默认地址 */
+export const connectionOf = (provider: ModelProvider): ApiConnection => ({
+  apiKey: provider.apiKey,
+  baseUrl: provider.baseUrl.trim() || __API_ORIGIN__,
+})
+
+/** 当前生效的 connection 快照 */
+export const getActiveConnection = (): ApiConnection => connectionOf(getActiveProvider())
+
 /** 当前模型标识；请求里的 model 字段 */
 export const getActiveModel = (): string => getActiveModelProfile().id
 

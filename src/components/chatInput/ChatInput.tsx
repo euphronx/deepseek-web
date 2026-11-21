@@ -16,7 +16,7 @@ import {
   modelAccepts,
   modelEfforts,
   modelSupportsReasoning,
-  getApiKey,
+  getActiveConnection,
   resolveEffort,
   setActiveModel,
   setEffort,
@@ -269,7 +269,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     if (files.length === 0 || useChatStore.getState().importingHistory || !ensureApiKey()) {
       return
     }
-    const error = addDraftFiles(sessionId, files, getApiKey())
+    const error = addDraftFiles(sessionId, files, getActiveConnection())
     if (error) {
       showToast(error)
     }
@@ -277,7 +277,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const retryFile = useCallback(
     (id: string) => {
       if (!useChatStore.getState().importingHistory && ensureApiKey()) {
-        retryDraftAttachment(sessionId, id, getApiKey())
+        retryDraftAttachment(sessionId, id, getActiveConnection())
       }
     },
     [sessionId]
