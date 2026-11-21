@@ -34,6 +34,7 @@ import {
   setActiveModel,
   setLocale,
   setLocation,
+  setSafetyLevel,
   setThemePreference,
   setTtsVoice,
   useSettings,
@@ -113,6 +114,7 @@ const SettingsContent = () => {
               <ThemeSetting />
               <LocaleSetting />
               <TtsVoiceSetting />
+              <SafetyLevelSetting />
               <LocationSetting />
             </>
           ) : section === 'models' ? (
@@ -322,6 +324,30 @@ const TtsVoiceSetting = () => {
             { value: 'tide', label: t('settingsTtsVoiceTide') },
           ]}
           onChange={setTtsVoice}
+        />
+      }
+    />
+  )
+}
+
+/** 内容审核档位：high/low 直接发给服务端，none 表示请求里不带 safety_check */
+const SafetyLevelSetting = () => {
+  const t = useTranslate()
+  const safetyLevel = useSettings((state) => state.safetyLevel)
+  return (
+    <SettingCell
+      label={t('settingsSafetyLevel')}
+      status={null}
+      action={
+        <Select
+          ariaLabel={t('settingsSafetyLevel')}
+          value={safetyLevel}
+          options={[
+            { value: 'high', label: t('settingsSafetyHigh') },
+            { value: 'low', label: t('settingsSafetyLow') },
+            { value: 'none', label: t('settingsSafetyNone') },
+          ]}
+          onChange={setSafetyLevel}
         />
       }
     />

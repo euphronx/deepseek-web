@@ -11,6 +11,9 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 /** 推理强度，对应 Chat Completions 的 reasoning_effort */
 export type ReasoningEffort = 'low' | 'high' | 'max'
 
+/** 服务端内容审核档位；`none` 表示请求里不带 safety_check */
+export type SafetyLevel = 'high' | 'low' | 'none'
+
 /**
  * 模型接受的输入类型。
  * `undefined` 表示未声明（按文本处理），数组里没有 'image' 就是明确不支持图片。
@@ -99,6 +102,8 @@ type Settings = {
   ttsVoice: TtsVoice
   thinking: boolean
   search: boolean
+  /** 服务端内容审核档位；none 表示不带该字段 */
+  safetyLevel: SafetyLevel
   siderCollapsed: boolean
   /** 已配置的模型供应商；至少有一个 */
   providers: ModelProvider[]
@@ -117,6 +122,7 @@ const KEYS = {
   ttsVoice: 'chat:tts-voice',
   thinking: 'chat:thinking',
   search: 'chat:search',
+  safetyLevel: 'chat:safety-level',
   siderCollapsed: 'chat:sider-collapsed',
   providers: 'chat:providers',
   activeProviderId: 'chat:active-provider',
@@ -319,6 +325,12 @@ const initialEffort = (): ReasoningEffort => {
   return saved === 'low' || saved === 'max' ? saved : 'high'
 }
 
+/** 安全档位：只认三个已知值，读不到或写坏了都按默认的 high 处理 */
+const initialSafetyLevel = (): SafetyLevel => {
+  const saved = read(KEYS.safetyLevel)
+  return saved === 'low' || saved === 'none' ? saved : 'high'
+}
+
 const initialProviderList = initialProviders()
 const initialActiveSelection = initialSelection(initialProviderList)
 persistInitialProviders(initialProviderList, initialActiveSelection)
@@ -330,6 +342,7 @@ export const useSettings = create<Settings>(() => ({
   ttsVoice: initialTtsVoice(),
   thinking: read(KEYS.thinking) === 'true',
   search: read(KEYS.search) === 'true',
+  safetyLevel: initialSafetyLevel(),
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   providers: initialProviderList,
   activeProviderId: initialActiveSelection.providerId,
@@ -535,6 +548,12 @@ export const setThinking = (thinking: boolean) => {
 export const setSearch = (search: boolean) => {
   write(KEYS.search, String(search))
   useSettings.setState({ search })
+}
+
+/** 内容审核档位；选了 none 之后请求里不再带 safety_check */
+export const setSafetyLevel = (safetyLevel: SafetyLevel) => {
+  write(KEYS.safetyLevel, safetyLevel)
+  useSettings.setState({ safetyLevel })
 }
 
 export const setSiderCollapsed = (siderCollapsed: boolean) => {

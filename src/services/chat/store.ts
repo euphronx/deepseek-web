@@ -45,8 +45,6 @@ import {
 
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5
-/** 安全审核固定开启 */
-const SAFETY_CHECK = { level: 'high' } as const
 /** 服务端判定 file_id 失效后，重新补传并重发的最多次数（不含首次请求） */
 const FILE_RETRY_LIMIT = 2
 /** 退避基数，第 n 次重试等待 2^n 倍；连续失败达到上限就放弃，把原始报错展示出来 */
@@ -1019,6 +1017,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   const deepseek = isDeepSeekProvider(provider)
   // 收敛到该模型真正支持的档位；不支持深度思考时是 undefined，不携带该参数
   const effort = resolveEffort(modelProfile, useSettings.getState().effort)
+  // 内容检测档位：只是服务端的一次检测，用户在设置里选哪档就发哪档
+  const safetyLevel = useSettings.getState().safetyLevel
   const maxTokens = modelProfile.maxTokens
   const contextWindow = modelProfile.contextWindow
   if (!getSession(sessionId)?.title) {
@@ -1071,7 +1071,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             // 下面这些是 DeepSeek 扩展，第三方端点不认识，按端点区分
             ...(deepseek
               ? {
-                  safety_check: SAFETY_CHECK,
+                  ...(safetyLevel === 'none' ? {} : { safety_check: { level: safetyLevel } }),
                   tools: serverTools(initial.search ?? false),
                   ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
                 }
