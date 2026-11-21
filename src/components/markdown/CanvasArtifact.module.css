@@ -10,7 +10,7 @@
 .frame {
   display: block;
   width: 100%;
-  /* 固定高度 + iframe 内部滚动：产物自己决定内容多高 */
+  /* 实际高度由产物上报后以内联样式覆盖，这里只兜底 */
   height: 460px;
   border: 0;
   background: #fff;
@@ -34,6 +34,7 @@
 .action {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   flex-shrink: 0;
   padding: 4px 8px;
@@ -42,8 +43,19 @@
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
+  /* 行高归零，避免 svg 按基线对齐而在按钮里偏下 */
   line-height: 16px;
   cursor: pointer;
+
+  /* 图标与文字按同一个垂直中线排，不受 svg 基线影响 */
+  svg {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  span {
+    line-height: 16px;
+  }
 
   &:hover {
     background: var(--dsw-alias-interactive-bg-hover);
@@ -71,6 +83,7 @@
 
 @media (max-width: 767px) {
   .frame {
+    /* 移动端同样以产物上报为准，这里只是下限兜底 */
     height: 360px;
   }
 }

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
-import { useUploads } from '../../services/attachments.js'
+import { getExtension, useUploads } from '../../services/attachments.js'
 import { loadFile } from '../../services/chat/db.js'
 import type { FileAttachment } from '../../services/chat/types.js'
 import { IconPhotoErrorFill20, IconRefreshOutline16 } from '../base/icons.js'
@@ -42,6 +42,22 @@ const useUploadState = (file: FileAttachment) =>
   })
 
 /**
+ * 会在本站源里执行的类型：`blob:` URL 与创建它的文档同源，
+ * 直接在浏览器里打开等于让附件里的脚本读 localStorage（含 API Key）。
+ * 这些类型只提供下载，不在浏览器里执行。
+ */
+const DANGEROUS_EXTS = new Set(['html', 'htm', 'svg', 'svgz', 'xhtml', 'xml'])
+
+/** 危险类型改为下载：触发 <a download> 而不是在新标签执行 */
+const downloadFile = (url: string, name: string) => {
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.rel = 'noreferrer'
+  link.click()
+}
+
+/**
  * 消息里的附件：
  * - 图片：纯图片显示 120×120 缩略图，与文件混排时为 64×64；上传中显示 loading 蒙层，
  *   上传失败显示品牌色描边 + 中心重试图标（可重试）或 photo-error 图标（不可重试）。
@@ -65,6 +81,7 @@ export const MessageFile = ({
   const errorText = failed ? t(upload.error.key, upload.error.params) : undefined
 
   const retry = retryable ? onRetry : null
+  const downloadOnly = DANGEROUS_EXTS.has(getExtension(file.name).toLowerCase())
 
   if (file.isImage && url !== null) {
     const preview = url ? (
@@ -134,13 +151,14 @@ export const MessageFile = ({
       )
     }
 
-    // 正常态：链接到原件
+    // 正常态：链接到原件；危险类型只下载，不在本站源里打开
     return url ? (
       <a
         className={clsx(styles.image, styles.imageThumb)}
         href={url}
-        target="_blank"
-        rel="noreferrer"
+        {...(downloadOnly
+          ? { download: file.name }
+          : { target: '_blank', rel: 'noreferrer' })}
         title={file.name}
       >
         {preview}
@@ -158,7 +176,13 @@ export const MessageFile = ({
       status={uploading ? 'uploading' : failed ? 'error' : 'done'}
       error={errorText}
       onRetry={retry ?? undefined}
-      onOpen={url && !upload ? () => window.open(url, '_blank', 'noreferrer') : undefined}
+      onOpen={
+        url && !upload
+          ? downloadOnly
+            ? () => downloadFile(url, file.name)
+            : () => window.open(url, '_blank', 'noreferrer')
+          : undefined
+      }
     />
   )
 }
