@@ -37,6 +37,7 @@ export const en = {
   send: 'Send',
   editMessage: 'Edit message',
   regenerate: 'Regenerate',
+  messageInterrupted: 'The reply was interrupted',
   share: 'Share',
   continueGenerating: 'Continue',
   changeApiKey: 'Change API Key',

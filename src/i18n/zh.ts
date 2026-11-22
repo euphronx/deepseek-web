@@ -34,6 +34,7 @@ export const zh = {
   send: '发送',
   editMessage: '编辑消息',
   regenerate: '重新生成',
+  messageInterrupted: '回答已中断',
   share: '分享',
   continueGenerating: '继续生成',
   changeApiKey: '更换 API Key',

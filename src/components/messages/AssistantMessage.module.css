@@ -67,8 +67,15 @@
   }
 }
 
-.noticeAction {
-  padding: 0;
+/* 生成被中断：只做提示，不打断阅读 */
+.interrupted {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.noticeAction {  padding: 0;
   border: none;
   background: none;
   font: inherit;

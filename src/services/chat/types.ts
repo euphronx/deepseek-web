@@ -85,6 +85,8 @@ export type AssistantMessage = MessageBranch & {
   /** 是否允许作为续写前缀；仍需满足回复状态与内容限制。 */
   prefix: boolean
   status: ReplyStatus
+  /** 生成被中断（关掉应用、断网、崩溃）时已收到的内容；用于界面提示与历史回放 */
+  interrupted?: boolean
   /** 可识别的内容块按接收顺序排列；续写产生的块追加在已有块之后 */
   blocks: ReplyBlock[]
   stopReason?: StopReason

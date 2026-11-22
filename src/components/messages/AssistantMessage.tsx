@@ -137,6 +137,9 @@ export const AssistantMessage = memo(function AssistantMessage({
           </span>
         </div>
       ) : null}
+      {!streaming && message.interrupted ? (
+        <div className={styles.interrupted}>{t('messageInterrupted')}</div>
+      ) : null}
       {!streaming && !refused && view.searchResults.length > 0 ? (
         <div
           className={clsx(styles.summary, panelEntry === summaryEntry && styles.summaryActive)}

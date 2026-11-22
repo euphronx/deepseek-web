@@ -393,6 +393,14 @@ export const settleReply = (
 export const getReplyText = (reply: AssistantMessage) =>
   reply.blocks.map((block) => (block.type === 'text' ? block.text : '')).join('')
 
+/** 回复里是否已经收到过思考内容（中断时可能只有思考、还没有正文） */
+export const hasReplyThinking = (reply: AssistantMessage) =>
+  reply.blocks.some((block) => block.type === 'thinking' && block.thinking.trim() !== '')
+
+/** 回复里是否有任何可展示的内容 */
+export const hasReplyContent = (reply: AssistantMessage) =>
+  getReplyText(reply) !== '' || hasReplyThinking(reply)
+
 /**
  * 只有正常达到输出上限或被停止的回复可续写，报错回复不能续写。
  * 末条限制由调用方判断，拒绝和客户端工具调用不能续写。
@@ -421,15 +429,20 @@ export const canContinueReply = (reply: AssistantMessage): boolean => {
 }
 
 /**
- * 已结束或停止且有回答文本的回复才放进上下文；被安全拒绝的轮次不回传。
+ * 已结束、停止或中断但留下过正文的回复才放进上下文；被安全拒绝的轮次不回传。
  * 服务端模板提示不进入上下文。
+ *
+ * 只留下思考、还没出正文的回复不算可用：思考不往历史里发，成对带进去会变成
+ * 一条内容为空的 assistant 消息。这种情况由 `getContextRounds` 单独保留提问。
  */
-const isUsableReply = (message: Message): message is AssistantMessage =>
+const isUsableReply = (message: Message): boolean =>
   message.role === 'assistant' &&
-  (message.status === 'done' || message.status === 'stopped') &&
   message.stopReason !== 'refusal' &&
   !message.blocks.some((block) => block.type === 'text' && block.isTemplate) &&
   getReplyText(message) !== ''
+
+/** 轮次里只有提问：回答被拒绝、是模板提示，或一个字都没收到就断了 */
+export type ContextRound = { user: UserMessage; reply?: AssistantMessage }
 
 /** 有文件时用内容块数组：先文件后文本，文件按 Files API 的 file_id 引用 */
 const toUserParam = ({ content, files }: UserMessage): ChatMessageParam => {
@@ -528,14 +541,37 @@ const toAssistantParam = (
   }
 }
 
-/** 历史中会进入请求上下文的轮次：提问后紧跟可用回答的才保留 */
-export const getContextRounds = (history: Message[]): [UserMessage, AssistantMessage][] => {
-  const rounds: [UserMessage, AssistantMessage][] = []
-  for (let i = 0; i + 1 < history.length; i++) {
-    const [user, reply] = [history[i], history[i + 1]]
-    if (user.role === 'user' && isUsableReply(reply)) {
-      rounds.push([user, reply])
+/**
+ * 历史中会进入请求上下文的轮次。
+ *
+ * 有可用回答的成对带进去；回答被拒绝或是服务端模板提示时整对丢弃
+ * （回传只会诱导模型重复拒答）；**回答一个字都没收到就断了的，单独保留提问**——
+ * 那一条确实是用户说过的，丢掉等于模型不知道用户问过什么。
+ */
+export const getContextRounds = (history: Message[]): ContextRound[] => {
+  const rounds: ContextRound[] = []
+  for (let i = 0; i < history.length; i++) {
+    const user = history[i]
+    if (user.role !== 'user') {
+      continue
+    }
+    const next = history[i + 1]
+    const reply = next?.role === 'assistant' ? next : undefined
+    if (reply && isUsableReply(reply)) {
+      rounds.push({ user, reply })
       i++
+    } else if (
+      reply &&
+      (reply.stopReason === 'refusal' ||
+        reply.blocks.some((block) => block.type === 'text' && block.isTemplate))
+    ) {
+      // 拒答与模板提示：连同提问一起丢掉
+      i++
+    } else {
+      rounds.push({ user })
+      if (reply) {
+        i++
+      }
     }
   }
   return rounds
@@ -573,15 +609,16 @@ const estimateMessageTokens = (message: ChatMessageParam): number => {
  * `contextWindow` 未声明时原样返回，不猜。
  */
 const trimRounds = (
-  rounds: [UserMessage, AssistantMessage][],
+  rounds: ContextRound[],
   contextWindow: number | undefined,
   fixedTokens: number
-): [UserMessage, AssistantMessage][] => {
+): ContextRound[] => {
   if (contextWindow === undefined) {
     return rounds
   }
-  const cost = (round: [UserMessage, AssistantMessage]) =>
-    estimateMessageTokens(toUserParam(round[0])) + estimateMessageTokens(toAssistantParam(round[1]))
+  const cost = (round: ContextRound) =>
+    estimateMessageTokens(toUserParam(round.user)) +
+    (round.reply === undefined ? 0 : estimateMessageTokens(toAssistantParam(round.reply)))
   let total = fixedTokens + rounds.reduce((sum, round) => sum + cost(round), 0)
   let start = 0
   while (total > contextWindow && start < rounds.length - 1) {
@@ -625,13 +662,18 @@ export const toRequestMessages = (
       previousReminder = reminder
     }
   }
-  for (const [user, reply] of rounds) {
-    // 历史提问没有文字、附件也都没有 serverId 时，提问为空，连同回答一起省略。
+  for (const { user, reply } of rounds) {
+    // 历史提问没有文字、附件也都没有 serverId 时，提问为空，跳过
     if (!user.content && toFileParts(user.files).length === 0) {
       continue
     }
-    appendReminder(reply.latestReminder)
-    messages.push(toUserParam(user), toAssistantParam(reply))
+    if (reply) {
+      appendReminder(reply.latestReminder)
+      messages.push(toUserParam(user), toAssistantParam(reply))
+    } else {
+      // 只有提问：上一轮的回答被丢弃或根本没收到，提问本身仍要带上
+      messages.push(toUserParam(user))
+    }
   }
   appendReminder(latestReminder)
   messages.push(toUserParam(question))

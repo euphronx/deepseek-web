@@ -30,6 +30,7 @@ import {
   canContinueReply,
   createStreamState,
   getContextRounds,
+  hasReplyContent,
   settleReply,
   toRequestMessages,
 } from './reply.js'
@@ -49,6 +50,8 @@ const SESSION_CACHE_LIMIT = 5
 const FILE_RETRY_LIMIT = 2
 /** 退避基数，第 n 次重试等待 2^n 倍；连续失败达到上限就放弃，把原始报错展示出来 */
 const FILE_RETRY_BASE_DELAY = 1000
+/** 流式期间的落盘间隔：进程被杀时最多丢这么一小段，而不是整段回答 */
+const STREAM_PERSIST_INTERVAL = 1000
 
 /** 阅读链接始终开启，智能搜索开关控制是否另行声明搜索工具（含边想边搜）。 */
 const serverTools = (search: boolean): ChatRequest['tools'] => {
@@ -275,7 +278,7 @@ const createReply = (): AssistantMessage => {
   }
 }
 
-/** 仍在生成中的回复（页面关闭或导出时未结束）按「已停止」处理 */
+/** 仍在生成中的回复（页面关闭或进程被杀）按「已停止」处理，并标记为中断 */
 const settleInterrupted = (session: Session): Session => {
   if (
     !session.messages.some(
@@ -288,7 +291,7 @@ const settleInterrupted = (session: Session): Session => {
     ...session,
     messages: session.messages.map((m) =>
       m.role === 'assistant' && (m.status === 'pending' || m.status === 'streaming')
-        ? settleReply(m, 'stopped', session.updatedAt)
+        ? { ...settleReply(m, 'stopped', session.updatedAt), interrupted: true }
         : m
     ),
   }
@@ -892,7 +895,7 @@ const prepareFiles = async (
   }
 
   const pending = new Map<string, FileAttachment>()
-  for (const [user] of getContextRounds(request.history).toReversed()) {
+  for (const { user } of getContextRounds(request.history).toReversed()) {
     for (const file of user.files) {
       if (!file.serverId && !serverIds.has(file.id) && !pending.has(file.id)) {
         pending.set(file.id, file)
@@ -934,7 +937,7 @@ const collectServerFileIds = (request: Request): Set<string> => {
     }
   }
   add(request.question.files)
-  for (const [user] of getContextRounds(request.history)) {
+  for (const { user } of getContextRounds(request.history)) {
     add(user.files)
   }
   return ids
@@ -1027,12 +1030,24 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
   let reply = initial
   let frame = 0
+  let lastPersist = Date.now()
   const flush = () => {
     cancelAnimationFrame(frame)
     frame = 0
     updateReply(sessionId, reply)
   }
   streamFlushes.set(sessionId, flush)
+
+  /** 定期把当前进度落盘：应用被系统杀掉时，已收到的内容不会整段丢失 */
+  const persistProgress = () => {
+    const now = Date.now()
+    if (now - lastPersist < STREAM_PERSIST_INTERVAL) {
+      return
+    }
+    lastPersist = now
+    flush()
+    persist(sessionId)
+  }
 
   try {
     for (let attempt = 0; ; attempt += 1) {
@@ -1112,6 +1127,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           } else {
             frame ||= requestAnimationFrame(flush)
           }
+          persistProgress()
         }
         // 开了深度思考但一个 reasoning 片段都没收到：不是前端丢的，是服务端没下发。
         // 首次请求额外带 title；若怀疑与标题生成有关，可在同一会话再发一条对比。
@@ -1156,17 +1172,24 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           // 已收到 finish_reason，只是缺了结尾的 [DONE]
           reply = settleReply(reply, 'done', Date.now())
         } else if (error instanceof ApiError) {
-          reply = settleReply(reply, 'error', Date.now(), {
-            kind: error.kind,
-            message: error.message,
-            status: error.status,
-            localMessage: error.localMessage,
-          })
+          reply = {
+            ...settleReply(reply, 'error', Date.now(), {
+              kind: error.kind,
+              message: error.message,
+              status: error.status,
+              localMessage: error.localMessage,
+            }),
+            // 已经收到的内容保留下来，并标明是中断收场
+            ...(hasReplyContent(reply) ? { interrupted: true } : {}),
+          }
         } else {
-          reply = settleReply(reply, 'error', Date.now(), {
-            kind: 'protocol',
-            message: error instanceof Error ? error.message : String(error),
-          })
+          reply = {
+            ...settleReply(reply, 'error', Date.now(), {
+              kind: 'protocol',
+              message: error instanceof Error ? error.message : String(error),
+            }),
+            ...(hasReplyContent(reply) ? { interrupted: true } : {}),
+          }
         }
         break
       }
