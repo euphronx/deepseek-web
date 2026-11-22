@@ -302,6 +302,50 @@ export const commitStaging = async (): Promise<SessionSummary[]> => {
   return summaries
 }
 
+/**
+ * 把暂存合并进现有数据：同 id 的会话被替换，其余会话保留；附件按 id 覆盖。
+ * 同一事务内完成，失败整体回滚，返回合并后的完整摘要列表。
+ */
+export const commitStagingMerge = async (): Promise<SessionSummary[]> => {
+  const summaries: SessionSummary[] = []
+  const tx = (await getDB()).transaction(
+    ['sessions', 'sessionSummaries', 'files', 'sessionsStaging', 'filesStaging'],
+    'readwrite'
+  )
+  try {
+    const sessions = tx.objectStore('sessions')
+    const summaryStore = tx.objectStore('sessionSummaries')
+    const files = tx.objectStore('files')
+    for (
+      let cursor = await tx.objectStore('sessionsStaging').openCursor();
+      cursor;
+      cursor = await cursor.continue()
+    ) {
+      const session = cursor.value
+      await sessions.put(session)
+      await summaryStore.put(storedSummary(session))
+    }
+    for (
+      let cursor = await tx.objectStore('filesStaging').openCursor();
+      cursor;
+      cursor = await cursor.continue()
+    ) {
+      await files.put(cursor.value)
+    }
+    // 读回合并后的全部摘要：同 id 会被 put 覆盖，不会重复
+    for (let cursor = await summaryStore.openCursor(); cursor; cursor = await cursor.continue()) {
+      summaries.push(toSessionSummary(cursor.value))
+    }
+    await tx.objectStore('sessionsStaging').clear()
+    await tx.objectStore('filesStaging').clear()
+  } catch (error) {
+    abortTransaction(tx)
+    throw error
+  }
+  await tx.done
+  return summaries
+}
+
 /** 本地存储失败不打断对话，只在控制台留痕 */
 export const reportStorageError = (action: string) => (error: unknown) => {
   // eslint-disable-next-line no-console

@@ -17,8 +17,10 @@ export const zh = {
   cancel: '取消',
   delete: '删除',
   sessionItemMenuRenameOption: '重命名',
+  sessionItemMenuCopyIdOption: '复制 Session ID',
   sessionItemMenuPinOption: '置顶',
   sessionItemMenuUnpinOption: '取消置顶',
+  sessionItemMenuExportOption: '导出对话',
   more: '更多',
   close: '关闭',
   pinnedSectionLabel: '置顶',
@@ -177,8 +179,11 @@ export const zh = {
   historyImport: '导入历史对话',
   historyImportConfirm: '确认导入',
   historyImportConfirmTitle: '确认导入历史对话？',
-  historyImportConfirmDescription: '上传的历史对话会覆盖当前所有对话记录，是否确认导入？',
-  historyImportDescription: '导入历史对话会覆盖全部本地对话和附件，支持 DeepSeek 导出的 ZIP 文件。',
+  historyImportConfirmDescription:
+    '默认按会话 id 合并到现有记录：只新增或替换文件里的那几个会话，其余保持不变。',
+  historyImportOverwrite: '覆盖现有对话',
+  historyImportDescription:
+    '导入 DeepSeek 导出的 ZIP，整库或单个会话都行；单个会话的 ZIP 只会影响那一个会话。',
   historyImportedOne: '已导入 1 个对话',
   historyImported: '已导入 {count} 个对话',
   historyImportFailed:

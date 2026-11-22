@@ -2,6 +2,8 @@ import clsx from 'clsx'
 import { memo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import {
+  IconCopyOutline16,
+  IconDownloadOutline16,
   IconEditOutline16,
   IconEllipsisOutline16,
   IconPinOutline16,
@@ -9,9 +11,12 @@ import {
   IconUnpinOutline16,
 } from '../base/icons.js'
 import { renameSession, selectSession, togglePinSession } from '../../services/chat/store.js'
+import { exportConversation } from '../../services/chat/backup.js'
+import { copyText } from '../../utils/clipboard.js'
 import type { SessionSummary } from '../../services/chat/types.js'
 import { IconButton } from '../base/IconButton.js'
 import { Menu } from '../base/Menu.js'
+import { showToast } from '../base/toastState.js'
 import { closeMobileSider } from './mobileSiderState.js'
 import styles from './SessionItem.module.css'
 
@@ -76,6 +81,26 @@ export const SessionItem = memo(function SessionItem({
               label: t(session.pinned ? 'sessionItemMenuUnpinOption' : 'sessionItemMenuPinOption'),
               icon: session.pinned ? <IconUnpinOutline16 /> : <IconPinOutline16 />,
               onSelect: () => togglePinSession(session.id),
+            },
+            {
+              key: 'copy-id',
+              label: t('sessionItemMenuCopyIdOption'),
+              icon: <IconCopyOutline16 />,
+              onSelect: () => {
+                void copyText(session.id).then((ok) =>
+                  showToast({ key: ok ? 'copied' : 'copyFailed' })
+                )
+              },
+            },
+            {
+              key: 'export',
+              label: t('sessionItemMenuExportOption'),
+              icon: <IconDownloadOutline16 />,
+              onSelect: () => {
+                void exportConversation(session.id).catch(() =>
+                  showToast({ key: 'historyExportFailed' })
+                )
+              },
             },
             {
               key: 'delete',

@@ -395,10 +395,15 @@ const waitForIdle = (sessionId?: string) =>
   })
 
 /**
- * 替换历史对话：先写入暂存，成功后原子替换旧记录；写入为空即删除全部会话与附件。
+ * 写入历史对话：先写暂存，成功后按模式落盘。
+ * - `replace`：清空旧记录后整体搬入（导入整库、删除全部）；
+ * - `merge`：同 id 的会话被替换，其余保留（导入单个会话）。
  * 期间停止生成并禁止修改会话；失败时清除暂存，保留原有记录。
  */
-export const replaceHistory = async (write: () => Promise<void>): Promise<number> => {
+const runHistoryWrite = async (
+  write: () => Promise<void>,
+  mode: 'replace' | 'merge'
+): Promise<number> => {
   if (get().importingHistory) {
     throw new Error('History replacement is already in progress')
   }
@@ -417,7 +422,7 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     let summaries: SessionSummary[]
     try {
       await write()
-      summaries = await db.commitStaging()
+      summaries = mode === 'merge' ? await db.commitStagingMerge() : await db.commitStaging()
     } catch (error) {
       await db.clearStaging().catch(db.reportStorageError('clear unfinished history replacement'))
       throw error
@@ -426,6 +431,7 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     unsavedSessions.clear()
     pendingFiles.clear()
     clearAllDrafts()
+    const previousActive = get().activeId
     set({
       ready: true,
       initError: false,
@@ -433,7 +439,11 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
       sessionCache: {},
       sessionLoadErrors: {},
       sessionSaveErrors: {},
-      activeId: null,
+      // 合并后原来打开的会话可能还在，继续留在它上面；整体替换则回到新会话
+      activeId:
+        mode === 'merge' && summaries.some((item) => item.id === previousActive)
+          ? previousActive
+          : null,
     })
     return summaries.length
   } finally {
@@ -448,6 +458,14 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     }
   }
 }
+
+/** 整体替换历史（导入整库、清空全部） */
+export const replaceHistory = (write: () => Promise<void>): Promise<number> =>
+  runHistoryWrite(write, 'replace')
+
+/** 合并历史（导入单个会话或多个会话）：同 id 覆盖，其余保留 */
+export const mergeHistory = (write: () => Promise<void>): Promise<number> =>
+  runHistoryWrite(write, 'merge')
 
 export const newChat = () => {
   if (!get().importingHistory) {

@@ -286,6 +286,8 @@ export const toLocalSession = (file: SessionFile): LocalSession => {
     title: file.title ?? '',
     createdAt: time(file.inserted_at),
     updatedAt: time(file.updated_at),
+    // 归档里记了置顶就带回来，否则导入后置顶状态会丢
+    ...(file.pinned ? { pinned: true } : {}),
     ...buildTree(file),
   }
   const images = new Map<string, string>()

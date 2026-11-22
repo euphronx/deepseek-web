@@ -354,7 +354,7 @@ const SafetyLevelSetting = () => {
   )
 }
 
-/** 覆盖导入的二次确认，叠在设置弹窗上 */
+/** 导入前的二次确认，叠在设置弹窗上；默认合并，勾选后才整库替换 */
 const ImportConfirm = ({
   historyImport,
 }: {
@@ -371,13 +371,21 @@ const ImportConfirm = ({
           <Button variant="outlined" size="m" autoFocus onClick={historyImport.cancel}>
             {t('cancel')}
           </Button>
-          <Button variant="dangerOutlined" size="m" onClick={() => void historyImport.confirm()}>
+          <Button variant="primary" size="m" onClick={() => void historyImport.confirm()}>
             {t('historyImportConfirm')}
           </Button>
         </>
       }
     >
       <div className={styles.importConfirmText}>{t('historyImportConfirmDescription')}</div>
+      <label className={styles.importConfirmCheck}>
+        <input
+          type="checkbox"
+          checked={historyImport.overwrite}
+          onChange={(event) => historyImport.setOverwrite(event.target.checked)}
+        />
+        <span>{t('historyImportOverwrite')}</span>
+      </label>
     </Modal>
   )
 }
@@ -1015,11 +1023,13 @@ const SettingCell = ({
   )
 }
 
-/** 选文件后先提示覆盖；确认后才检查文件并执行导入，任何错误都提示导入失败。 */
+/** 选文件后先确认；确认后才检查文件并执行导入，任何错误都提示导入失败。 */
 const useHistoryImport = () => {
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<Status>(null)
+  /** 默认按 id 合并；勾选后整库替换 */
+  const [overwrite, setOverwrite] = useState(false)
   const importing = useRef(false)
 
   const confirm = async () => {
@@ -1031,17 +1041,30 @@ const useHistoryImport = () => {
     setBusy(true)
     setStatus(null)
     try {
-      const count = await importHistory(file)
+      const count = await importHistory(file, { overwrite })
       setStatus({ key: count === 1 ? 'historyImportedOne' : 'historyImported', params: { count } })
     } catch {
       setStatus({ key: 'historyImportFailed', error: true })
     } finally {
       importing.current = false
+      setOverwrite(false)
       setBusy(false)
     }
   }
 
-  return { file, busy, status, select: setFile, cancel: () => setFile(null), confirm }
+  return {
+    file,
+    busy,
+    status,
+    overwrite,
+    setOverwrite,
+    select: setFile,
+    cancel: () => {
+      setFile(null)
+      setOverwrite(false)
+    },
+    confirm,
+  }
 }
 
 /** 导入 = 覆盖：用选中文件替换本地全部会话与附件。 */

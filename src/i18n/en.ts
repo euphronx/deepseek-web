@@ -21,8 +21,10 @@ export const en = {
   cancel: 'Cancel',
   delete: 'Delete',
   sessionItemMenuRenameOption: 'Rename',
+  sessionItemMenuCopyIdOption: 'Copy Session ID',
   sessionItemMenuPinOption: 'Pin',
   sessionItemMenuUnpinOption: 'Unpin',
+  sessionItemMenuExportOption: 'Export chat',
   more: 'More',
   close: 'Close',
   pinnedSectionLabel: 'Pinned',
@@ -188,9 +190,10 @@ export const en = {
   historyImportConfirm: 'Import',
   historyImportConfirmTitle: 'Import chat history?',
   historyImportConfirmDescription:
-    'The uploaded chat history will replace all your current chats. Import anyway?',
+    'Chats are merged by id by default: only the chats in the file are added or replaced.',
+  historyImportOverwrite: 'Replace existing chats',
   historyImportDescription:
-    'Importing chat history replaces all local chats and attachments. Supports ZIP files exported from DeepSeek.',
+    'Import a ZIP exported from DeepSeek, either the whole archive or a single chat; a single-chat ZIP only touches that chat.',
   historyImportedOne: 'Imported 1 chat',
   historyImported: 'Imported {count} chats',
   historyImportFailed:
