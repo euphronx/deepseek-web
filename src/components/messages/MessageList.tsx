@@ -60,13 +60,63 @@ export const MessageList = ({
     setPreviousVersions(versions)
   }
   const lastMessageId = messages.at(-1)?.id
+  const lastRole = messages.at(-1)?.role
+  /**
+   * 已经把正文顶部钉住的那条消息。一旦钉住就**停止跟随**：
+   * 后续内容继续变长也不再滚动，`onScroll` 也不许把跟随状态打开
+   * （官方用 shouldStop 做同一件事，否则回到底部时会被重新拉走）。
+   */
+  const stoppedRef = useRef<string | null>(null)
+  /**
+   * 钉住时记下的 scrollTop；内容继续增高时维持这个位置。
+   * 用户真的滚动过之后置空，改由用户自己控制位置。
+   */
+  const pinnedTopRef = useRef<number | null>(null)
+  /** 组件自己改 scrollTop 时置位，用来在 onScroll 里区分程序滚动与用户滚动 */
+  const programmaticRef = useRef(false)
+  /**
+   * 跟随滚动，规则照 chat.deepseek.com：
+   * 回答还没占满一屏时滚到底；一旦超过一屏，就把正文顶部对齐到容器顶部并停止跟随。
+   */
   const scrollToBottom = useCallback(() => {
     const el = scrollRef.current
-    if (el && stickyRef.current) {
-      el.scrollTop = el.scrollHeight
-      scrollTopRef.current = el.scrollTop
+    if (!el) {
+      return
     }
-  }, [])
+    // 已为这条回答钉住：内容再怎么长都把位置守回去，不跟随
+    if (stoppedRef.current === lastMessageId) {
+      if (pinnedTopRef.current !== null && el.scrollTop !== pinnedTopRef.current) {
+        programmaticRef.current = true
+        el.scrollTop = pinnedTopRef.current
+      }
+      return
+    }
+    // 用户上滑离开底部后不再跟随
+    if (!stickyRef.current) {
+      return
+    }
+    const bottomTarget = el.scrollHeight - el.clientHeight
+    // 取最后一条回答的正文：会话里可能有多条回复，querySelector 会命中最早的那条
+    const bodies = el.querySelectorAll<HTMLElement>('.ds-assistant-message-main-content')
+    const body = lastRole === 'assistant' ? (bodies.item(bodies.length - 1) ?? null) : null
+    if (body && lastMessageId) {
+      // 正文顶部在「内容坐标系」里的位置 = 当前 scrollTop + 它相对容器顶部的偏移
+      const bodyTopOffset = body.getBoundingClientRect().top - el.getBoundingClientRect().top
+      const clamped = el.scrollTop + bodyTopOffset
+      // 正文已经超过一屏：钉住顶部，之后不再跟随
+      if (bodyTopOffset >= -1 && Number.isFinite(clamped) && clamped < bottomTarget - 1) {
+        const top = Math.max(clamped, 0)
+        el.scrollTop = top
+        scrollTopRef.current = el.scrollTop
+        stoppedRef.current = lastMessageId
+        pinnedTopRef.current = el.scrollTop
+        stickyRef.current = false
+        return
+      }
+    }
+    el.scrollTop = el.scrollHeight
+    scrollTopRef.current = el.scrollTop
+  }, [lastMessageId, lastRole])
 
   // 内容、键盘和输入框高度变化时，继续遵循当前跟随状态。
   useLayoutEffect(() => {
@@ -96,6 +146,9 @@ export const MessageList = ({
       return
     }
     stickyRef.current = true
+    // 新的一轮：允许重新判断要不要钉住回答顶部
+    stoppedRef.current = null
+    pinnedTopRef.current = null
     scrollToBottom()
   }, [session.id, lastMessageId, scrollToBottom])
 
@@ -126,7 +179,22 @@ export const MessageList = ({
       el.scrollTop = scrollTopRef.current
     }
     const onScroll = () => {
+      // 组件自己设的 scrollTop 不算用户滚动，直接忽略
+      if (programmaticRef.current) {
+        programmaticRef.current = false
+        scrollTopRef.current = el.scrollTop
+        return
+      }
+      // 用户真的滚动了：放弃「钉住位置」，位置从此由用户自己控制
+      if (pinnedTopRef.current !== null) {
+        pinnedTopRef.current = null
+      }
       const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < STICKY_THRESHOLD
+      // 已经为这一条回答钉住顶部：滚动状态不再翻转，否则下一帧又会被拉到底
+      if (stoppedRef.current !== null && stoppedRef.current === lastMessageId) {
+        scrollTopRef.current = el.scrollTop
+        return
+      }
       // 仅在用户向上滚动时停止跟随底部，布局或内容增高时保持跟随状态。
       if (nearBottom) {
         stickyRef.current = true
@@ -137,7 +205,7 @@ export const MessageList = ({
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
-  }, [isMobile, scrollToBottom])
+  }, [isMobile, lastMessageId, scrollToBottom])
 
   const lastIndex = messages.length - 1
   const uploadRetryId = getUploadRetryId(messages, streaming)

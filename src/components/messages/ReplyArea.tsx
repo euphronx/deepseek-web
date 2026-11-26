@@ -65,7 +65,17 @@ export const ReplyArea = memo(function ReplyArea({
   hasResponse: boolean
 }) {
   useTranslate()
-  const [open, setOpen] = useState(true)
+  /**
+   * 展开状态：思考进行中先展开让人看到思路，回答一开始就自动收起；
+   * 用户手动点过标题之后不再自动收起（`manual`）。
+   */
+  const [open, setOpen] = useState(streaming && !hasResponse)
+  const [manual, setManual] = useState(false)
+  useEffect(() => {
+    if (hasResponse && !manual) {
+      setOpen(false)
+    }
+  }, [hasResponse, manual])
   const titleActive = streaming && !hasResponse
   useTicker(titleActive, 1000)
   if (view.steps.length === 0 && !(message.thinking && streaming)) {
@@ -78,7 +88,13 @@ export const ReplyArea = memo(function ReplyArea({
   return (
     <div className={styles.area}>
       {title ? (
-        <div className={styles.title} onClick={() => setOpen((value) => !value)}>
+        <div
+          className={styles.title}
+          onClick={() => {
+            setManual(true)
+            setOpen((value) => !value)
+          }}
+        >
           <span className={clsx(styles.titleIcon, stopped && styles.stoppedIcon)}>
             <IconThinkOutline16 />
           </span>
