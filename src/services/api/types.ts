@@ -2,10 +2,8 @@
  * 线上协议：OpenAI 兼容的 Chat Completions 接口，外加 DeepSeek 的搜索、审核与标题扩展。
  * 文档：https://api-docs.deepseek.com/api/create-chat-completion
  *
- * 文件分两部分：
- * 1. 线上协议（请求、流式块、工具调用、文件对象）——只在这里声明一次；
- * 2. 本地内容块（TextBlock / ThinkingBlock / ServerToolBlock 等）——界面时间线、
- *    来源面板与归档读写都建立在它上面，与线上协议解耦，由 toolCalls.ts 转换。
+ * 前两组是线上协议；最后一组是本地内容块，界面与归档都建立在它上面，
+ * 回传请求时由 reply.ts 重新组装。
  */
 
 export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro'

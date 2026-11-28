@@ -109,8 +109,7 @@ export const prepareDraftMessage = (draft: Draft, tasks: Record<string, UploadTa
   if (!text && draft.attachments.length === 0) {
     return null
   }
-  // 草稿里的图片可能是切到只支持文本的端点之前加的：
-  // 发送时丢掉这些图片，可读的文件照常带上，不连累整批。
+  // 草稿里的图片可能是切到只支持文本的端点之前加的：发送时丢掉图片，可读文件照常带上
   const usable = activeAcceptsImage()
     ? draft.attachments
     : draft.attachments.filter((attachment) => !attachment.isImage)

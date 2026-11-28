@@ -6,10 +6,7 @@
   overflow-y: auto;
   scrollbar-gutter: stable both-edges;
   scrollbar-color: var(--scroll-color) transparent;
-  /*
-   * 关掉浏览器的自动滚动锚定：它会为「保持视觉位置」自行改 scrollTop，
-   * 在流式回答把上方内容撑高时表现为视口被拽走。滚动位置由组件自己算。
-   */
+  /* 关掉自动滚动锚定：它为保持视觉位置会自行改 scrollTop，流式回答撑高上方内容时视口会被拽走 */
   overflow-anchor: none;
 }
 

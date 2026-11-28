@@ -48,11 +48,7 @@ const useTicker = (active: boolean, interval: number) => {
   return tick
 }
 
-/**
- * 思考与工具步骤的时间线：
- * 开启深度思考时带可折叠的标题（正在思考 / 正在搜索 / 正在浏览网页 / 已思考（用时 N 秒））；
- * 未开启时只有工具步骤（如普通搜索的「已阅读 N 个网页」）。
- */
+/** 开启深度思考才有可折叠标题（正在思考 / 已思考（用时 N 秒））；未开启时只显示工具步骤 */
 export const ReplyArea = memo(function ReplyArea({
   message,
   view,
@@ -65,10 +61,7 @@ export const ReplyArea = memo(function ReplyArea({
   hasResponse: boolean
 }) {
   useTranslate()
-  /**
-   * 展开状态：思考进行中先展开让人看到思路，回答一开始就自动收起；
-   * 用户手动点过标题之后不再自动收起（`manual`）。
-   */
+  /** 思考进行中先展开，回答一开始就自动收起；用户手动点过标题后不再自动收起（manual） */
   const [open, setOpen] = useState(streaming && !hasResponse)
   const [manual, setManual] = useState(false)
   useEffect(() => {
@@ -150,6 +143,7 @@ const StepItem = ({
             loading={thinking}
             cacheKey={`${message.id}-${step.key}`}
             disableLink
+            disableCanvas
           />
         </ContentItem>
       )
@@ -179,7 +173,6 @@ const StepItem = ({
   }
 }
 
-/** 思考或过程性文字：左侧圆点 + 竖线，小号 markdown */
 const ContentItem = ({
   children,
   active,
@@ -197,7 +190,7 @@ const ContentItem = ({
   </div>
 )
 
-/** 搜索：普通搜索为「已阅读 N 个网页」，边想边搜为「搜索到 N 个网页」，点击打开搜索结果 */
+/** 点击有结果的搜索行打开来源面板；边想边搜与普通搜索的文案不同 */
 const SearchRow = ({
   step,
   message,
@@ -276,7 +269,6 @@ const SearchRow = ({
   )
 }
 
-/** 工具行外壳：左侧图标，右侧可换行的内容 */
 const ToolRow = ({
   icon,
   children,
@@ -358,7 +350,6 @@ const OpenRow = ({
   )
 }
 
-/** 边想边搜的页内查找：「查找关键词」+ 关键词标签 */
 const FindRow = ({ step, isLast }: { step: FindStep; isLast: boolean }) => {
   const t = useTranslate()
   const allFailed = step.patterns.every((item) => item.status === 'failed')

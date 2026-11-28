@@ -1,12 +1,6 @@
 /**
- * 供应商 Base URL 的规范化与判断。
- *
- * 地址会被拼成 `${baseUrl}/chat/completions`、`${baseUrl}/files` 这样的请求地址，
- * 所以它只能是一个干净的 http(s) 源：协议 + 主机 + 可选路径，不能带查询串、片段或凭据。
- *
- * 这个项目是纯前端，地址写错时浏览器照样会把请求发出去——Key 会落到自己的站点
- * 或者别的服务上，而界面只看到一个莫名其妙的错误。所以格式问题必须在保存前挡掉，
- * 不能留给运行时。
+ * Base URL 会拼成 `${baseUrl}/chat/completions`，所以只能是干净的 http(s) 源：协议 + 主机 + 可选路径，不带查询串、片段或凭据。
+ * 纯前端：地址写错时浏览器照样把请求发出去，Key 会落到别的站点上，所以格式问题必须在保存前挡掉。
  */
 
 /** 本机地址默认补 http：本地起的兼容服务几乎都不带证书 */
@@ -31,15 +25,7 @@ const bareHostname = (value: string): string => {
 /** 误把接口路径填进 Base URL 时的结尾，请求时会再拼一次，必须去掉 */
 const ENDPOINT_PATH = /\/(?:beta\/)?chat\/completions$/
 
-/**
- * 规范化 Base URL；无法规范化时返回空串，由调用方决定是报错还是回落默认地址。
- *
- * - 没有协议时补 `https://`，本机地址补 `http://`
- * - 只接受 http/https：`data:`、`ftp:`、`javascript:` 一律拒绝，不会被硬拼成 https
- * - 拒绝查询串与片段（`/?x=1` 拼出来是 `/?x=1/chat/completions`，必然 404）
- * - 去掉末尾斜杠，以及误填的 `/chat/completions`、`/beta`
- * - 丢掉用户名口令（鉴权只用 Bearer，地址里带凭据没有意义）
- */
+/** 规范化 Base URL：无协议补 https（本机补 http），只接受 http/https，拒绝查询串与片段，去掉末尾斜杠与误填的 /chat/completions；无法规范化时返回空串 */
 export const normalizeBaseUrl = (raw: string): string => {
   const value = raw.trim()
   if (!value) {
@@ -71,11 +57,7 @@ export const normalizeBaseUrl = (raw: string): string => {
   return `${parsed.protocol}//${parsed.host}${path === '/' ? '' : path}`
 }
 
-/**
- * 是否为 DeepSeek 官方端点：https，且主机名恰好是 api.deepseek.com。
- * 用子串匹配会把 `https://api.deepseek.com.evil.example`、`https://evil/?api.deepseek.com`
- * 这类地址也当成官方，进而把它们不该认识的扩展字段（联网工具、safety_check…）发出去。
- */
+/** 官方端点：https 且主机名恰好是 api.deepseek.com；子串匹配会把 api.deepseek.com.evil.example 也当成官方，进而发出它不认识的扩展字段 */
 export const isOfficialBaseUrl = (baseUrl: string): boolean => {
   try {
     const parsed = new URL(baseUrl)

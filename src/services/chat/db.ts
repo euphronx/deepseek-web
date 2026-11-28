@@ -3,7 +3,6 @@ import { toSessionSummary, type Session, type SessionSummary } from './types.js'
 
 /** IndexedDB 存储结构版本；新增或调整存储、索引时递增。 */
 const DB_VERSION = 11
-/** 库名 */
 const DB_NAME = 'chat'
 
 /** 文件原件按附件的本地 id 存储，所有引用同一 id 的消息共用一份；用于缩略图、打开查看，以及没有 serverId 时补传。 */
@@ -16,19 +15,14 @@ export type StoredFile = {
 type StoredSessionSummary = SessionSummary & { fileIds: string[] }
 
 interface ChatDB extends DBSchema {
-  /** 当前使用的会话，界面读写都在这里 */
   sessions: { key: string; value: Session }
   sessionSummaries: {
     key: string
     value: StoredSessionSummary
     indexes: { fileIds: string }
   }
-  /** 当前使用的文件原件 */
   files: { key: string; value: StoredFile }
-  /**
-   * 历史导入的暂存：导入过程中会话与原件只写入这两个存储，`sessions` / `files` 保持不变；
-   * 全部校验通过后在一个事务中替换正式数据并清空暂存，失败时只清空暂存。
-   */
+  /** 导入暂存：导入中的会话与原件只写这两个存储，全部校验通过后在一个事务里替换正式数据并清空暂存 */
   sessionsStaging: { key: string; value: Session }
   filesStaging: { key: string; value: StoredFile }
 }
@@ -54,8 +48,6 @@ const abortTransaction = (tx: { abort(): void }) => {
   }
 }
 
-/** 判断浏览器是否还留着旧库；不支持枚举数据库时当作没有 */
-/** 打开当前库 */
 const openDatabase = async (): Promise<IDBPDatabase<ChatDB>> =>
   openDB<ChatDB>(DB_NAME, DB_VERSION, {
     upgrade(db, _oldVersion, _newVersion, tx) {
@@ -85,10 +77,7 @@ const getDB = () =>
 export const loadSessionSummaries = async (): Promise<SessionSummary[]> =>
   (await (await getDB()).getAll('sessionSummaries')).map(toSessionSummary)
 
-/**
- * 全部会话的检索文本：标题 + 每条消息的正文与思考。
- * 搜索要覆盖对话内容，而消息只在会话打开时才载入内存，所以这里一次性读出。
- */
+/** 全部会话的检索文本：标题 + 每条消息的正文与思考；消息只在会话打开时才载入内存，所以这里一次性读出 */
 export const loadSearchIndex = async (): Promise<{ id: string; text: string }[]> => {
   const sessions = await (await getDB()).getAll('sessions')
   return sessions.map((session) => {
@@ -261,10 +250,7 @@ export const updateStagingFileTypes = async (types: ReadonlyMap<string, string>)
   ])
 }
 
-/**
- * 导入完成后用暂存替换正式数据：同一事务中替换会话、摘要和原件，并清空暂存。
- * 逐条游标复制，同一时间只读取一条记录；事务失败时整体回滚，正式数据不变。
- */
+/** 用暂存替换正式数据：同一事务里替换会话、摘要和原件并清空暂存；逐条游标复制，同步抛出的错误需显式中止，否则不会自动回滚 */
 export const commitStaging = async (): Promise<SessionSummary[]> => {
   const summaries: SessionSummary[] = []
   const tx = (await getDB()).transaction(
@@ -298,14 +284,10 @@ export const commitStaging = async (): Promise<SessionSummary[]> => {
     }
   }
   await Promise.all([move('sessionsStaging', 'sessions'), move('filesStaging', 'files'), tx.done])
-  // 直接返回本次提交的列表，调用方无需在替换成功后再发起可能失败的读取。
   return summaries
 }
 
-/**
- * 把暂存合并进现有数据：同 id 的会话被替换，其余会话保留；附件按 id 覆盖。
- * 同一事务内完成，失败整体回滚，返回合并后的完整摘要列表。
- */
+/** 把暂存合并进现有数据：同 id 的会话与附件被覆盖，其余保留；同一事务内完成，失败整体回滚，返回合并后的完整摘要 */
 export const commitStagingMerge = async (): Promise<SessionSummary[]> => {
   const summaries: SessionSummary[] = []
   const tx = (await getDB()).transaction(

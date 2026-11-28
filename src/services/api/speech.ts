@@ -1,12 +1,10 @@
+/**
+ * 语音接口：ASR 走 POST /v1/tools/asr（multipart 上传 WAV / Ogg Opus，一次返回全文）；
+ * TTS 走 POST /v1/tools/tts（返回裸 PCM 字节流，产出首帧后即返回 200）。
+ */
 import type { ApiConnection } from '../settings.js'
 import { ApiError, request } from './client.js'
 
-/**
- * 语音接口：
- * - ASR：POST /v1/tools/asr，multipart 上传 WAV / Ogg Opus，一次返回全文
- * - TTS：POST /v1/tools/tts，返回音频字节流（产出首帧后即返回 200）
- * 鉴权都用 Authorization: Bearer。地址与 Key 都取调用方传入的 connection。
- */
 export type TtsVoice = 'stella' | 'tide'
 
 /** TTS 输出的裸 PCM 参数：24kHz、单声道、16-bit 小端 */

@@ -11,15 +11,8 @@ const HEIGHT_MESSAGE = 'dsh-canvas-height'
 const MIN_HEIGHT = 120
 const MAX_HEIGHT = 1200
 
-/**
- * 往产物里注入一段上报脚本，把文档高度用 postMessage 告诉父页面。
- *
- * 产物在沙箱里是不透明源，父页面读不到它的 DOM，只能让它自己报。
- * 父页面收到后只取数字并按上下限钳制，不执行消息里的任何内容。
- * 用 ResizeObserver 跟踪后续变化（图片加载、脚本改内容都会触发）。
- */
-const withHeightReporter = (html: string): string => {
-  const script = `<script>
+/** 上报脚本：用 postMessage 把文档高度告诉父页面；父页面只取数字并按上下限钳制，不执行消息里的任何内容 */
+const HEIGHT_SCRIPT = `<script>
 (function () {
   var last = 0;
   function report() {
@@ -40,27 +33,30 @@ const withHeightReporter = (html: string): string => {
   window.addEventListener('resize', report);
 })();
 </script>`
-  // CSP meta 必须最先出现，上报脚本放在文档末尾
-  const head = `<meta http-equiv="Content-Security-Policy" content="connect-src 'none'">`
-  return `${head}${html}${script}`
+
+/** CSP meta 只有出现在 head 里才生效 */
+const CSP_META = `<meta http-equiv="Content-Security-Policy" content="connect-src 'none'">`
+
+/** 补齐成完整文档并注入 CSP 与上报脚本；doctype 必须留在最前面，它前面出现任何元素都会退化成怪异模式 */
+const toSandboxDocument = (html: string): string => {
+  const doctypeMatch = /^<!doctype[^>]*>/i.exec(html)
+  const doctype = doctypeMatch ? doctypeMatch[0] : '<!doctype html>'
+  const rest = doctypeMatch ? html.slice(doctypeMatch[0].length) : html
+  const head = /<head[^>]*>/i.exec(rest)
+  if (head) {
+    const at = head.index + head[0].length
+    return `${doctype}${rest.slice(0, at)}${CSP_META}${rest.slice(at)}${HEIGHT_SCRIPT}`
+  }
+  if (/<html[^>]*>/i.test(rest)) {
+    const injected = rest.replace(/<html[^>]*>/i, (tag) => `${tag}<head>${CSP_META}</head>`)
+    return `${doctype}${injected}${HEIGHT_SCRIPT}`
+  }
+  return `${doctype}<html><head>${CSP_META}</head><body>${rest}${HEIGHT_SCRIPT}</body></html>`
 }
 
 /**
- * ```canvas 代码块的渲染：把内容当自包含 HTML 在沙箱 iframe 里跑起来。
- *
- * 安全边界靠 iframe 的 sandbox 属性，不靠内容审查：
- * - 只给 allow-scripts：脚本可以运行，但 iframe 是不透明源（unique origin），
- *   拿不到父页面的 DOM、cookie、localStorage，也发不出同源请求。
- * - 绝不同时给 allow-same-origin —— 那两个权限组合起来等于没有沙箱，
- *   脚本可以直接操作父页面。
- * - 不给 allow-modals、allow-forms：产物不该弹系统对话框或提交表单。
- * - 不给 allow-top-navigation，产物无法把用户带去别的页面。
- *
- * 高度随内容自适应：产物上报自己的高度，父页面据此设 iframe 高度，
- * 避免内部出现滚动条。上下限由 MIN_HEIGHT / MAX_HEIGHT 约束。
- *
- * 流式生成期间先不渲染 iframe：srcdoc 每次变化都会重建文档，
- * 边生成边重建会一直闪，也会反复执行半截脚本。
+ * 安全边界靠 iframe sandbox，不靠内容审查：只给 allow-scripts，绝不同时给 allow-same-origin——两者合起来等于没有沙箱。
+ * 流式生成期间不渲染 iframe：srcdoc 每次变化都会重建文档，边生成边重建会一直闪。
  */
 export const CanvasArtifact = memo(function CanvasArtifact({
   code,
@@ -71,13 +67,13 @@ export const CanvasArtifact = memo(function CanvasArtifact({
 }) {
   const t = useTranslate()
   const html = useMemo(() => code.trim(), [code])
-  const sandboxed = useMemo(() => withHeightReporter(html), [html])
+  const sandboxed = useMemo(() => toSandboxDocument(html), [html])
   const empty = html.length === 0
   /** 产物上报的内容高度；拿到之前先用下限占位 */
   const [height, setHeight] = useState(MIN_HEIGHT)
   const frameRef = useRef<HTMLIFrameElement>(null)
 
-  // 只接受来自本 iframe、且形如 {type, height:number} 的消息；数值按上下限钳制
+  // 只接受来自本 iframe、形如 {type, height:number} 的消息，数值按上下限钳制
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frameRef.current?.contentWindow) {
@@ -96,7 +92,6 @@ export const CanvasArtifact = memo(function CanvasArtifact({
     return () => window.removeEventListener('message', onMessage)
   }, [])
 
-  // 生成中：只提示，不渲染
   if (loading) {
     return (
       <div className={styles.status} role="status">
@@ -122,14 +117,8 @@ export const CanvasArtifact = memo(function CanvasArtifact({
   }
 
   /**
-   * 新标签里全屏查看。
-   *
-   * 不能直接把产物写进新标签：`about:blank` 与 `blob:` 都和本站同源，
-   * 产物里的脚本能读到 localStorage 里的 API Key。
-   *
-   * 做法是往新标签写一张**我们自己的可信包装页**（只有一行样式 + 一个沙箱 iframe），
-   * 再把产物交给那个 iframe。iframe 不带 allow-same-origin，产物处于不透明源，
-   * 因此拿不到包装页的任何数据——而包装页本身没有执行任何模型内容。
+   * 不能把产物直接写进新标签：about:blank 与 blob: 都和本站同源，产物脚本能读到 localStorage 里的 API Key。
+   * 改为写一张自己的包装页（一行样式 + 沙箱 iframe），产物在不透明源里拿不到包装页的任何数据。
    */
   const openFullscreen = () => {
     const view = window.open('about:blank', '_blank')

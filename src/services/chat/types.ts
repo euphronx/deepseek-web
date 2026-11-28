@@ -8,11 +8,7 @@ import type {
   TextCitation,
 } from '../api/types.js'
 
-/**
- * 消息附件。id 是本地标识（IndexedDB files 表的主键，原件按它存储，所有引用同一 id 的消息共用一份），
- * 导入的附件沿用导出产物里的文件 ID；本地没有原件的附件只展示文件名，不进入请求。
- * serverId 是 Files API 返回的 file_id，导入的数据或尚未上传成功的文件为 null，发送前补传。
- */
+/** 消息附件：id 是本地标识（IndexedDB files 表主键，同 id 共用一份原件）；serverId 是 Files API 的 file_id，为 null 时发送前补传，本地没有原件时只展示文件名 */
 export type FileAttachment = {
   id: string
   serverId: string | null
@@ -65,8 +61,7 @@ export type TextPart = {
 export type ReplyBlock = ThinkingPart | TextPart | ServerToolBlock
 
 /**
- * pending：已发出请求，还没收到事件；streaming：正在接收；
- * done：收到 finish_reason 与 [DONE]；stopped：用户停止或页面关闭；error：请求或流出错
+ * pending：已发出请求还没收到事件；streaming：正在接收；done：收到 finish_reason 与 [DONE]；stopped：用户停止或页面关闭；error：请求或流出错
  */
 export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 

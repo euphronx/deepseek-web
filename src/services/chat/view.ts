@@ -8,10 +8,7 @@ import type {
 } from '../api/types.js'
 import type { AssistantMessage, ThinkingPart } from './types.js'
 
-/**
- * 由回复的内容块推导界面需要的结构：思考与工具步骤的时间线、带引用角标的正文、可引用的来源列表。
- * 只做纯计算，不改动内容块（内容块要原样回传）。
- */
+/** 由内容块推导界面结构：时间线、带引用角标的正文、可引用的来源；只做纯计算，不改动内容块（要原样回传） */
 
 export type Source = {
   url: string
@@ -152,10 +149,7 @@ class SourceRegistry {
   }
 }
 
-/**
- * 文本块拼成一份 markdown：服务端在挂过引用的块之后另起新块，引用位置即块尾。
- * 引用之后的空白（含换行）仍留在被引用的块里，所以 [citation:N] 插在块尾空白之前。
- */
+/** 文本块拼成一份 markdown：服务端在挂过引用的块之后另起新块，引用位置即块尾；引用之后的空白仍留在块里，所以 [citation:N] 必须插在块尾空白之前 */
 const joinTextBlocks = (
   blocks: { text: string; citations?: TextCitation[] }[],
   registry: SourceRegistry
@@ -371,7 +365,6 @@ export const getTotalThinkingSeconds = (steps: Step[], now: number) => {
   return Math.max(1, Math.round(total / 1000))
 }
 
-/** 折叠区标题 */
 export const getAreaTitle = (
   view: ReplyView,
   streaming: boolean,

@@ -13,18 +13,14 @@ import { MermaidDiagram } from './MermaidDiagram.js'
 import { CanvasArtifact } from './CanvasArtifact.js'
 import styles from './CodeBlock.module.css'
 
-/** 预览 / 代码 双视图切换的配置 */
 type ToggleConfig = {
-  /** 当前是否显示预览态 */
   preview: boolean
-  /** 无障碍标签 */
   label: string
   previewLabel: string
   codeLabel: string
   onToggle: () => void
 }
 
-/** 代码块标题栏：左侧语言名或双视图切换，右侧复制 */
 const CodeInfoRow = ({
   code,
   infostring,
@@ -79,27 +75,25 @@ const CodeInfoRow = ({
   )
 }
 
-/**
- * 代码块：语言包按需加载，不支持或尚未加载的语言按纯文本显示。
- * 两个语言有专门的可视化视图：mermaid 画图、canvas 渲染 HTML。
- */
 export const CodeBlock = memo(function CodeBlock({
   code,
   infostring,
   loading = false,
+  allowCanvas = true,
 }: {
   code: string
   infostring: string
   loading?: boolean
+  /** 为 false 时 canvas 代码块只显示原文，不渲染产物 */
+  allowCanvas?: boolean
 }) {
   const t = useTranslate()
   const lang = infostring.toLowerCase()
   const isMermaid = lang === 'mermaid'
-  /** ```canvas 代码块：把内容当 HTML 在沙箱 iframe 里渲染 */
   const isCanvas = lang === 'canvas'
-  const hasPreview = isMermaid || isCanvas
+  const hasPreview = isMermaid || (isCanvas && allowCanvas)
   const [showPreview, setShowPreview] = useState(true)
-  // 语言包注册在全局 Prism 上，每次渲染直接判断；加载完成后触发一次重渲染
+  // 语言包注册在全局 Prism 上，加载完成后靠一次强制重渲染生效
   const rerender = useReducer((n: number) => n + 1, 0)[1]
   // canvas 的内容是 HTML，代码视图按 markup 高亮
   const highlightLang = getHighlightLang(isCanvas ? 'html' : infostring)

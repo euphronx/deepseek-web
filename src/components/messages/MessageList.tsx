@@ -13,10 +13,7 @@ import { ScrollToBottomContext } from './scrollContext.js'
 import { UserMessage } from './UserMessage.js'
 import type { Message } from '../../services/chat/types.js'
 
-/**
- * 会话共用可重试的附件上传失败入口，覆盖当前提问与历史消息中的附件。
- * 点击后按失败的回答重新补传附件并请求。
- */
+/** 附件补传入口：按失败的回答重新补传并请求，覆盖当前提问与历史消息中的附件 */
 const getUploadRetryId = (messages: Message[], streaming: boolean) => {
   const last = messages.at(-1)
   return !streaming &&
@@ -61,29 +58,19 @@ export const MessageList = ({
   }
   const lastMessageId = messages.at(-1)?.id
   const lastRole = messages.at(-1)?.role
-  /**
-   * 已经把正文顶部钉住的那条消息。一旦钉住就**停止跟随**：
-   * 后续内容继续变长也不再滚动，`onScroll` 也不许把跟随状态打开
-   * （官方用 shouldStop 做同一件事，否则回到底部时会被重新拉走）。
-   */
+  /** 已钉住正文顶部的消息 id；钉住后停止跟随，onScroll 也不许重新打开跟随 */
   const stoppedRef = useRef<string | null>(null)
-  /**
-   * 钉住时记下的 scrollTop；内容继续增高时维持这个位置。
-   * 用户真的滚动过之后置空，改由用户自己控制位置。
-   */
+  /** 钉住时记下的 scrollTop；用户真正滚动过之后置空，位置改由用户控制 */
   const pinnedTopRef = useRef<number | null>(null)
   /** 组件自己改 scrollTop 时置位，用来在 onScroll 里区分程序滚动与用户滚动 */
   const programmaticRef = useRef(false)
-  /**
-   * 跟随滚动，规则照 chat.deepseek.com：
-   * 回答还没占满一屏时滚到底；一旦超过一屏，就把正文顶部对齐到容器顶部并停止跟随。
-   */
+  /** 跟随规则照 chat.deepseek.com：未占满一屏时滚到底，超过一屏就把正文顶部对齐容器顶部并停止跟随 */
   const scrollToBottom = useCallback(() => {
     const el = scrollRef.current
     if (!el) {
       return
     }
-    // 已为这条回答钉住：内容再怎么长都把位置守回去，不跟随
+    // 已为这条回答钉住：内容再怎么长都把位置守回去
     if (stoppedRef.current === lastMessageId) {
       if (pinnedTopRef.current !== null && el.scrollTop !== pinnedTopRef.current) {
         programmaticRef.current = true
@@ -91,7 +78,6 @@ export const MessageList = ({
       }
       return
     }
-    // 用户上滑离开底部后不再跟随
     if (!stickyRef.current) {
       return
     }
@@ -103,7 +89,6 @@ export const MessageList = ({
       // 正文顶部在「内容坐标系」里的位置 = 当前 scrollTop + 它相对容器顶部的偏移
       const bodyTopOffset = body.getBoundingClientRect().top - el.getBoundingClientRect().top
       const clamped = el.scrollTop + bodyTopOffset
-      // 正文已经超过一屏：钉住顶部，之后不再跟随
       if (bodyTopOffset >= -1 && Number.isFinite(clamped) && clamped < bottomTarget - 1) {
         const top = Math.max(clamped, 0)
         el.scrollTop = top
@@ -118,7 +103,6 @@ export const MessageList = ({
     scrollTopRef.current = el.scrollTop
   }, [lastMessageId, lastRole])
 
-  // 内容、键盘和输入框高度变化时，继续遵循当前跟随状态。
   useLayoutEffect(() => {
     const content = contentRef.current
     const scroll = scrollRef.current
@@ -146,7 +130,6 @@ export const MessageList = ({
       return
     }
     stickyRef.current = true
-    // 新的一轮：允许重新判断要不要钉住回答顶部
     stoppedRef.current = null
     pinnedTopRef.current = null
     scrollToBottom()

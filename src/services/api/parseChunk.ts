@@ -14,10 +14,7 @@ import type {
   ChatUsage,
 } from './types.js'
 
-/**
- * 流式 chunk 的解析：只做「能否安全消费」的校验，合法但未识别的字段原样保留，
- * 无法识别的结构直接丢弃，不影响后续有效内容与正常结束。
- */
+/** 只做「能否安全消费」的校验：合法但未识别的字段原样保留，无法识别的结构直接丢弃，不影响后续内容与正常结束 */
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)

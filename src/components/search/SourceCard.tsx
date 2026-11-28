@@ -10,11 +10,7 @@ import styles from './SourceCard.module.css'
 /** 显示为 YYYY/MM/DD；无法解析的日期原样显示 */
 const formatPublishedAt = (value: string | null) => (value ? (formatDate(value, '/') ?? value) : '')
 
-/**
- * 搜索结果卡片：站点图标与名称、日期、标题、摘要。
- * 图搜结果额外显示召回的原站图片，加载失败时回落为无图卡片。
- * 元数据缺失时省略摘要，图标使用链接图标兜底。
- */
+/** 图搜结果额外显示召回的原站图片，加载失败时回落为无图卡片 */
 export const SourceCard = ({ source, className }: { source: Source; className?: string }) => {
   const date = formatPublishedAt(source.publishedAt)
   const image = source.imageUrl && isSafeImageUrl(source.imageUrl) ? source.imageUrl : null

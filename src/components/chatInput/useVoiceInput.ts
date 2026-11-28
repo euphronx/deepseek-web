@@ -7,10 +7,7 @@ import { showToast } from '../base/toastState.js'
 
 export type VoiceInputStatus = 'idle' | 'recording' | 'transcribing'
 
-/**
- * 录音依赖 getUserMedia，只在安全上下文可用（HTTPS、localhost、file://）。
- * 普通 HTTP 页面上直接禁用入口，避免点击后必然失败。
- */
+/** 录音依赖 getUserMedia，只在安全上下文可用（HTTPS、localhost、file://）；普通 HTTP 页面直接禁用入口 */
 const AVAILABLE = typeof window === 'undefined' || window.isSecureContext
 
 const describeRecordingError = (error: unknown): TranslationMessage => {
@@ -25,13 +22,9 @@ const describeRecordingError = (error: unknown): TranslationMessage => {
   return { key: 'voiceInputFailed' }
 }
 
-/**
- * 语音输入（oneshot）：点击开始录音，再次点击结束并转写，结果交给 onText 填入输入框。
- * 转写中再次点击取消。录满 120 秒自动结束。
- */
+/** 语音输入（oneshot）：再点一次结束并转写，转写中再点取消；录满 120 秒自动结束 */
 export const useVoiceInput = (onText: (text: string) => void) => {
   const [status, setStatus] = useState<VoiceInputStatus>('idle')
-  /** 本次录音已录秒数，只在录音中递增 */
   const [seconds, setSeconds] = useState(0)
   const recordingRef = useRef<Recording | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
@@ -136,7 +129,6 @@ export const useVoiceInput = (onText: (text: string) => void) => {
     }
     const startedAt = Date.now()
     setSeconds(0)
-    // 半秒刷新一次，让显示的秒数与实际录音时长保持一致
     const timer = setInterval(() => {
       setSeconds(Math.floor((Date.now() - startedAt) / 1000))
     }, 500)

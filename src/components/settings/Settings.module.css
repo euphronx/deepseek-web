@@ -416,7 +416,6 @@
   color: var(--dsw-alias-label-primary);
 }
 
-/* 导入确认里的「覆盖现有对话」勾选 */
 .importConfirmCheck {
   display: flex;
   align-items: center;
@@ -489,7 +488,6 @@
   width: 100%;
 }
 
-/* 一行一个端点：名称 + 状态点 + 模型标识，右侧「编辑 / 删除」文字按钮 */
 .modelItem {
   display: flex;
   align-items: center;
@@ -497,7 +495,6 @@
   min-height: 56px;
   padding: 0 12px 0 16px;
   border-radius: 10px;
-  /* 比弹窗底色（layer-2）亮一层，行才浮得出来 */
   background: var(--dsw-alias-bg-layer-3);
 }
 
@@ -527,7 +524,6 @@
   text-overflow: ellipsis;
 }
 
-/* 「自定义」小标签 */
 .modelTag {
   flex-shrink: 0;
   padding: 1px 6px;
@@ -538,7 +534,6 @@
   line-height: 16px;
 }
 
-/* 状态点：绿=当前用于对话，灰=未启用 */
 .modelDot {
   flex-shrink: 0;
   width: 7px;
@@ -551,7 +546,6 @@
   background: var(--dsw-static-green-400);
 }
 
-/* 模型标识，靠右侧、比名称淡 */
 .modelMeta {
   overflow: hidden;
   margin-left: auto;
@@ -615,14 +609,12 @@
   line-height: 18px;
 }
 
-/* Key 校验失败提示 */
 .verifyError {
   color: var(--dsw-alias-state-error-primary);
   font-size: 12px;
   line-height: 18px;
 }
 
-/* 上下文窗口与最大输出并排 */
 .capacityRow {
   display: flex;
   gap: 10px;
@@ -655,7 +647,6 @@
   }
 }
 
-/* 删除是纯红字，不加重底色 */
 .modelActionDanger {
   background: none;
   color: var(--dsw-alias-state-error-primary);
@@ -665,7 +656,6 @@
   }
 }
 
-/* 添加：整行虚线框 */
 .modelAdd {
   box-sizing: border-box;
   width: 100%;

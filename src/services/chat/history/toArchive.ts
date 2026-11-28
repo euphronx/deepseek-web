@@ -116,11 +116,7 @@ const toolFragment = (tool: ServerToolUseBlock, result: ReplyBlock | undefined):
   ]
 }
 
-/**
- * 内容块按顺序转换为片段：相邻同类正文合并，服务端模板保留 TEMPLATE_RESPONSE；
- * 引用改由正文外的来源表示，不写入标记；
- * 本轮调用过联网能力时，剥除模型原样输出的 [citation:N]。
- */
+/** 内容块按顺序转成片段：相邻同类正文合并，服务端模板保留 TEMPLATE_RESPONSE，引用改由正文外的来源表示，并剥除 [citation:N] */
 const assistantFragments = (message: AssistantMessage): Fragment[] => {
   const { blocks } = message
   const results = new Map<string, ReplyBlock>()
@@ -165,9 +161,7 @@ const assistantFragments = (message: AssistantMessage): Fragment[] => {
       response = undefined
     }
   }
-  // 错误、拒绝提示作为模板保存，导入后仍不进上下文。
-  // 正常空回复不补造提示。
-  // 已有的模板直接沿用，避免反复导入导出时重复追加提示。
+  // 错误与拒绝提示作为模板保存，导入后仍不进上下文；正常空回复不补造提示，已有模板直接沿用以免重复追加
   const hasTemplate = blocks.some((block) => block.type === 'text' && block.isTemplate)
   if (
     (message.status === 'error' && message.error) ||

@@ -79,14 +79,8 @@ const authHeaders = (apiKey: string): Record<string, string> => ({
 })
 
 /**
- * 用 GET /models 校验 API Key（不产生费用）。
- *
- * `baseUrl` 是设置页里正在编辑、还没保存的地址，由调用方规范化后传入；
- * 传空串表示用当前生效的地址。
- *
- * 200 不等于拿到了 API：SPA 托管会把任意路径回退成首页，返回 200 + HTML。
- * 这种响应必须判成失败，否则 Key 会被当成有效存下来，之后的对话只会报
- * 一个莫名其妙的「服务器繁忙」。
+ * 用 GET /models 校验 API Key（不产生费用）；baseUrl 是设置页里正在编辑、还没保存的地址，传空串表示用当前生效的地址。
+ * 200 不等于拿到了 API：SPA 托管会把任意路径回退成首页并返回 200 + HTML，必须判成失败，否则 Key 会被当成有效存下来。
  */
 export const verifyApiKey = async (
   apiKey: string,
@@ -106,11 +100,7 @@ export const verifyApiKey = async (
   }
 }
 
-/**
- * POST /files 上传附件（不设过期时间，会话里的历史附件一直可用）。
- * purpose 必填，且必须排在 file 之前；顺序颠倒服务端会拒绝。
- * 地址与 Key 都取调用方传入的 connection，不在发请求时回头读设置。
- */
+/** POST /files 上传附件（不设过期时间）：purpose 必填且必须排在 file 之前，顺序颠倒服务端会拒绝；地址与 Key 只取传入的 connection */
 export const uploadFile = async (
   connection: ApiConnection,
   file: File,
@@ -129,7 +119,6 @@ export const uploadFile = async (
   return (await response.json()) as FileObject
 }
 
-/** DELETE /files/{file_id} */
 export const deleteFile = async (connection: ApiConnection, fileId: string): Promise<void> => {
   await request(`${connection.baseUrl}/files/${encodeURIComponent(fileId)}`, {
     method: 'DELETE',
@@ -138,9 +127,8 @@ export const deleteFile = async (connection: ApiConnection, fileId: string): Pro
 }
 
 /**
- * POST /chat/completions，续写时用 /beta/chat/completions，逐个产出流式 chunk。
- * 地址与 Key 取调用方传入的 connection，因此一整轮对话固定用开始时的供应商。
- * 以 `data: [DONE]` 结束；保活注释、无法解析的内容不产出；中止请求时抛出 signal 的 AbortError。
+ * POST /chat/completions（续写走 /beta）：地址与 Key 取传入的 connection，一整轮对话固定用开始时的供应商。
+ * 以 `data: [DONE]` 结束；保活注释与无法解析的内容不产出；中止请求时抛出 signal 的 AbortError。
  */
 export async function* streamChat(
   connection: ApiConnection,
@@ -166,7 +154,6 @@ export async function* streamChat(
   }
   let finished = false
   for await (const { data } of readServerSentEvents(response.body, signal)) {
-    // OpenAI 兼容流以 [DONE] 结尾；没有它说明本次生成被中断
     if (data.trim() === '[DONE]') {
       finished = true
       return
@@ -193,6 +180,5 @@ export async function* streamChat(
   if (finished) {
     return
   }
-  // 服务端没有提供错误内容时保持为空，不推测断流原因。
   throw new ApiError('interrupted', '')
 }

@@ -23,10 +23,7 @@ import type {
   UserMessage,
 } from './types.js'
 
-/**
- * 文件按 Files API 的 file_id（附件的 serverId）引用，图片与文档都用 file 内容块。
- * 发送前 streamReply 会先补齐 serverId；仍为 null 的是本地没有原件的附件，不进入请求。
- */
+/** 文件按 file_id 引用；serverId 为空的是本地没有原件的附件，不进入请求 */
 const toFileParts = (files: FileAttachment[]): ChatPart[] =>
   files.flatMap(({ serverId }) => (serverId ? [{ type: 'file', file_id: serverId }] : []))
 
@@ -64,10 +61,7 @@ const updateBlock = (
   return { ...reply, blocks }
 }
 
-/**
- * 流式处理的游标：思考与正文按到达顺序累积，
- * 工具调用与引用在最后一个 chunk 才完整下发，届时按 id 与码点偏移回填。
- */
+/** 流式处理的游标 */
 export type StreamState = {
   /** 当前正在累积的正文块，-1 表示没有 */
   textIndex: number
@@ -116,11 +110,7 @@ const FINISH_REASONS: Record<string, StopReason> = {
   insufficient_system_resource: 'end_turn',
 }
 
-/**
- * 把引用按码点偏移插回正文，切成若干文本块。
- * 服务端给出左闭右开的区间，同一区间可以有多条来源；
- * 越界或非正长度（end <= start）的引用被丢弃。
- */
+/** 把引用按码点偏移插回正文，切成若干文本块；越界或非正长度的引用丢弃 */
 const splitByCitations = (
   text: string,
   annotations: ChatAnnotation[]
@@ -168,10 +158,7 @@ const splitByCitations = (
   return segments
 }
 
-/**
- * 末块处理：工具调用与引用一次性到达，按 id 与码点偏移回填。
- * 流式进度事件已建过的块随之替换，签名与结果以此为准。
- */
+/** 末块处理：工具调用与引用一次性到达，按 id 与码点偏移回填 */
 const applyFinalPayload = (
   reply: AssistantMessage,
   annotations: ChatAnnotation[] | undefined,
@@ -264,10 +251,7 @@ const applyFinalPayload = (
   return { ...reply, blocks }
 }
 
-/**
- * 把一个流式 chunk 合并进回复。
- * 思考与正文先按到达顺序累积；工具调用、引用与结束原因在最后一个 chunk 一次性到达。
- */
+/** 把一个流式 chunk 合并进回复 */
 export const applyEvent = (
   reply: AssistantMessage,
   chunk: ChatChunk,
@@ -366,10 +350,7 @@ export const applyEvent = (
   return applyFinalPayload(updated, delta.annotations, delta.server_tool_calls, now)
 }
 
-/**
- * 回复结束：未结束的思考块以当前时间收尾。
- * 安全拒绝（stop_reason: refusal）时已下发的思考与正文不能撤回，按协议要求由客户端丢弃，只保留工具块。
- */
+/** 回复结束：未结束的思考块以当前时间收尾；被安全拒绝时丢弃思考与正文，只保留工具块 */
 export const settleReply = (
   reply: AssistantMessage,
   status: Extract<ReplyStatus, 'done' | 'stopped' | 'error'>,
@@ -401,12 +382,7 @@ export const hasReplyThinking = (reply: AssistantMessage) =>
 export const hasReplyContent = (reply: AssistantMessage) =>
   getReplyText(reply) !== '' || hasReplyThinking(reply)
 
-/**
- * 只有正常达到输出上限或被停止的回复可续写，报错回复不能续写。
- * 末条限制由调用方判断，拒绝和客户端工具调用不能续写。
- * 本轮含服务端工具调用或结果（含 READ_LINK 和孤立结果块）的回复不能续写。
- * 服务端模板提示不能作为续写前缀。
- */
+/** 只有达到输出上限或被停止的回复能续写；报错、拒绝、工具调用与模板提示都不能 */
 export const canContinueReply = (reply: AssistantMessage): boolean => {
   if (
     !reply.prefix ||
@@ -428,13 +404,7 @@ export const canContinueReply = (reply: AssistantMessage): boolean => {
   )
 }
 
-/**
- * 已结束、停止或中断但留下过正文的回复才放进上下文；被安全拒绝的轮次不回传。
- * 服务端模板提示不进入上下文。
- *
- * 只留下思考、还没出正文的回复不算可用：思考不往历史里发，成对带进去会变成
- * 一条内容为空的 assistant 消息。这种情况由 `getContextRounds` 单独保留提问。
- */
+/** 有正文的回复才进入上下文；被拒绝、模板提示、只留下思考的都不算 */
 const isUsableReply = (message: Message): boolean =>
   message.role === 'assistant' &&
   message.stopReason !== 'refusal' &&
@@ -457,10 +427,8 @@ const toUserParam = ({ content, files }: UserMessage): ChatMessageParam => {
 
 /**
  * assistant 的正文与工具调用按历史与续写场景转换：
- * - 历史思考不回传（服务端会丢弃）；续写时只保留本轮非空白思考，作为 reasoning_content 前缀；
- * - 文本块去掉 citations（服务端忽略），被工具隔开的正文用空行连接；
- * - 工具调用只保留 kind 为 read_link 的，其他历史工具块不回传；
- * - 阅读链接连同 signature 原样回传：服务端解密后将页面拼回该轮提问末尾。
+ * - 思考不进历史；续写时只保留本轮非空白思考，作为 reasoning_content 前缀；
+ * - 工具调用只回传 read_link，且必须带 signature：服务端靠它解密并把页面拼回该轮提问末尾。
  */
 const toAssistantParam = (
   { blocks }: AssistantMessage,
@@ -542,11 +510,8 @@ const toAssistantParam = (
 }
 
 /**
- * 历史中会进入请求上下文的轮次。
- *
- * 有可用回答的成对带进去；回答被拒绝或是服务端模板提示时整对丢弃
- * （回传只会诱导模型重复拒答）；**回答一个字都没收到就断了的，单独保留提问**——
- * 那一条确实是用户说过的，丢掉等于模型不知道用户问过什么。
+ * 历史中会进入请求上下文的轮次：有可用回答的成对带进去；
+ * 回答被拒绝或是模板提示时整对丢弃；回答一个字都没收到就断了的，单独保留提问。
  */
 export const getContextRounds = (history: Message[]): ContextRound[] => {
   const rounds: ContextRound[] = []
@@ -577,10 +542,7 @@ export const getContextRounds = (history: Message[]): ContextRound[] => {
   return rounds
 }
 
-/**
- * 粗估一段文本的 token 数：中文按 1 字 1 token，其余按 4 字符 1 token。
- * 只用于判断上下文是否超窗，不参与计费，错了也只是多丢或少丢几轮。
- */
+/** 粗估 token：中文 1 字 1 token，其余 4 字符 1 token；只用于判断是否超窗 */
 const estimateTokens = (text: string): number => {
   let tokens = 0
   for (const char of text) {
@@ -603,11 +565,7 @@ const estimateMessageTokens = (message: ChatMessageParam): number => {
   )
 }
 
-/**
- * 如果超出上下文窗口，从最早的轮次开始丢，直到放得下。
- * 至少保留最近一轮——全丢光等于没带历史，反而更难答对。
- * `contextWindow` 未声明时原样返回，不猜。
- */
+/** 超出窗口时从最早的轮次开始丢，至少保留最近一轮；`contextWindow` 未声明时不裁剪 */
 const trimRounds = (
   rounds: ContextRound[],
   contextWindow: number | undefined,
@@ -629,13 +587,8 @@ const trimRounds = (
 }
 
 /**
- * 把会话转成请求的 messages：系统提示词在最前，其后只保留「提问 + 有回答的回复」成对的轮次，
- * 最后接上本轮提问。失败或没有回答的轮次不进上下文。续写时末尾再带上本轮 assistant。
- *
- * `deepseek` 为 false（自定义的第三方端点）时不插入 latest_reminder：
- * 那是 DeepSeek 的扩展角色，标准 OpenAI 兼容端点会直接拒绝。
- *
- * `contextWindow` 声明了窗口大小后，历史按粗略 token 估算从最早的轮次开始裁剪。
+ * 把会话转成请求的 messages：系统提示词、成对的历史轮次、本轮提问，续写时末尾再带本轮 assistant。
+ * `deepseek` 为 false（第三方兼容端点）时不插入 latest_reminder：那是 DeepSeek 的扩展角色。
  */
 export const toRequestMessages = (
   history: Message[],

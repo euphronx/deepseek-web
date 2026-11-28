@@ -16,13 +16,9 @@ const enqueueBackup = <T>(run: () => Promise<T>): Promise<T> => {
 }
 
 const backupFileName = (date: Date) => `deepseek_data-${formatDate(date)}.zip`
-/** 单个会话的导出文件名 */
 const chatFileName = (date: Date) => `deepseek_chat-${formatDate(date)}.zip`
 
-/**
- * 导出为历史会话导出格式的 ZIP，可再次导入。
- * 传了 `ids` 就只导出这些会话（含各自的图片），否则导出全部。
- */
+/** 导出为历史会话导出格式的 ZIP，可再次导入；传了 ids 就只导出这些会话（含各自的图片），否则导出全部 */
 export const exportHistory = (ids?: string[]): Promise<{ name: string; blob: Blob }> =>
   enqueueBackup(async () => {
     // 列表和已加载内容保留导出开始时的快照；未打开的会话逐条读取，不填满详情缓存。
@@ -49,17 +45,12 @@ export const exportHistory = (ids?: string[]): Promise<{ name: string; blob: Blo
     return { name: ids?.length === 1 ? chatFileName(now) : backupFileName(now), blob }
   })
 
-/** 导出单个会话并触发下载；失败时抛出，由调用方提示 */
 export const exportConversation = async (sessionId: string): Promise<void> => {
   const { name, blob } = await exportHistory([sessionId])
   downloadBlob(blob, name)
 }
 
-/**
- * 导入历史对话。默认**按会话 id 合并**：同 id 的会话被替换，其余保留，
- * 所以导出一个会话的 ZIP 只会影响那一个会话；`overwrite` 为 true 时整库替换。
- * 先检查 ZIP 格式与版本，校验失败时保留正在生成的回答。
- */
+/** 导入历史对话：默认按会话 id 合并（同 id 替换、其余保留），overwrite 为 true 时整库替换；先检查 ZIP 格式与版本，校验失败时保留正在生成的回答 */
 export const importHistory = (
   file: File,
   options: { overwrite?: boolean } = {}

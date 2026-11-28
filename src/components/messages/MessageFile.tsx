@@ -42,13 +42,10 @@ const useUploadState = (file: FileAttachment) =>
   })
 
 /**
- * 会在本站源里执行的类型：`blob:` URL 与创建它的文档同源，
- * 直接在浏览器里打开等于让附件里的脚本读 localStorage（含 API Key）。
- * 这些类型只提供下载，不在浏览器里执行。
+ * 这些类型在 blob: 里打开等于让附件脚本读 localStorage（含 API Key），只提供下载、不在浏览器里执行。
  */
 const DANGEROUS_EXTS = new Set(['html', 'htm', 'svg', 'svgz', 'xhtml', 'xml'])
 
-/** 危险类型改为下载：触发 <a download> 而不是在新标签执行 */
 const downloadFile = (url: string, name: string) => {
   const link = document.createElement('a')
   link.href = url
@@ -57,12 +54,6 @@ const downloadFile = (url: string, name: string) => {
   link.click()
 }
 
-/**
- * 消息里的附件：
- * - 图片：纯图片显示 120×120 缩略图，与文件混排时为 64×64；上传中显示 loading 蒙层，
- *   上传失败显示品牌色描边 + 中心重试图标（可重试）或 photo-error 图标（不可重试）。
- * - 文件：显示文件卡片。
- */
 export const MessageFile = ({
   file,
   onRetry,
@@ -106,13 +97,11 @@ export const MessageFile = ({
       )
     }
 
-    // 「上传失败」只显示状态，其余原因写在图片底部的渐变上
     const reason =
       errorText && errorText !== t('uploadFileStatusFailed') ? (
         <span className={styles.reason}>{errorText}</span>
       ) : null
 
-    // 上传失败不可重试：保留缩略图，底部渐变显示原因
     if (failed && !retry) {
       return (
         <div
@@ -130,7 +119,6 @@ export const MessageFile = ({
       )
     }
 
-    // 上传失败可重试：缩略图 + 红色描边 + 蒙层重试图标，原因在底部
     if (failed && retry) {
       const retryLabel = t('uploadRetry', { message: errorText ?? t('uploadFileStatusFailed') })
       return (
@@ -151,7 +139,6 @@ export const MessageFile = ({
       )
     }
 
-    // 正常态：链接到原件；危险类型只下载，不在本站源里打开
     return url ? (
       <a
         className={clsx(styles.image, styles.imageThumb)}
@@ -164,7 +151,6 @@ export const MessageFile = ({
         {preview}
       </a>
     ) : (
-      // 原件还没加载出来（极短暂）
       <div className={styles.image} />
     )
   }

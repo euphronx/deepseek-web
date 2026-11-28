@@ -240,7 +240,6 @@ export const IconSendOutline16 = () => (
   </svg>
 )
 
-/** 设置图标直接绘制路径，各实例在侧边栏和弹窗中独立显示。 */
 export const IconSettingsOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -395,13 +394,7 @@ export const IconLinkOutline16 = () => (
   </svg>
 )
 
-/**
- * 右上角箭头。
- *
- * 原图的 viewBox 是 8×14，但图形只画在下半部（上沿留白是为基线对齐准备的），
- * 一旦放进居中的 flex 行（按钮、chip），盒子居中而墨迹偏下约 3.3px。
- * 这里把 viewBox 收到墨迹范围上：框仍是 8×14，图形保持原尺寸并垂直居中。
- */
+/** 原图 viewBox 8×14 但图形只画在下半部：放进居中 flex 行时墨迹偏下约 3.3px，故把 viewBox 收到墨迹范围（框仍是 8×14） */
 export const IconRightUpOutline14 = () => (
   <svg
     width={8}
@@ -443,7 +436,6 @@ export const IconSearchWarningOutline16 = () => (
   </svg>
 )
 
-/** 新对话 */
 export const NewChatIcon = () => {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -455,10 +447,7 @@ export const NewChatIcon = () => {
   )
 }
 
-/**
- * 语音输入入口：16px 框内的麦克风。
- * 按 Figma 输入框里那一版矢量绘制，其 0.1 的描边已折算进轮廓，这里只用填充。
- */
+/** 按 Figma 输入框那一版矢量绘制：0.1 的描边已折算进轮廓，这里只用填充 */
 export const IconMicOutline16 = () => (
   <svg
     width={16}
@@ -474,10 +463,7 @@ export const IconMicOutline16 = () => (
   </svg>
 )
 
-/**
- * 录音中的麦克风：外弧与实心胶囊，画在品牌色圆底上。
- * 与 Figma ic_mic_filled_20 同一套路径，即空闲态麦克风把胶囊换成实心。
- */
+/** 与 Figma ic_mic_filled_20 同一套路径：空闲态麦克风把胶囊换成实心 */
 export const IconMicFill16 = () => (
   <svg
     width={16}
@@ -523,7 +509,6 @@ export const IconPhotoErrorFill20 = () => (
   </svg>
 )
 
-/** 错误提示图标：圆环 + 感叹号，颜色跟随 currentColor */
 export const IconToastError16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -537,7 +522,7 @@ export const IconToastError16 = () => (
   </svg>
 )
 
-/** 分享：带尾迹的右向箭头，取自网页版回答操作行 */
+/** 取自网页版回答操作行 */
 export const IconShareOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -547,7 +532,7 @@ export const IconShareOutline16 = () => (
   </svg>
 )
 
-/** 置顶：空心图钉，取自 chat.deepseek.com 会话菜单（描边绘制 + 实心针） */
+/** 取自 chat.deepseek.com 会话菜单 */
 export const IconPinOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -563,7 +548,7 @@ export const IconPinOutline16 = () => (
   </svg>
 )
 
-/** 取消置顶：图钉 + 斜杠，同样取自 chat.deepseek.com */
+/** 取消置顶，取自 chat.deepseek.com */
 export const IconUnpinOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -578,7 +563,6 @@ export const IconUnpinOutline16 = () => (
   </svg>
 )
 
-/** 多选：清单列表 */
 export const IconMultiSelectOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <g transform="translate(0.9 1.4)">
@@ -596,7 +580,6 @@ export const IconMultiSelectOutline16 = () => (
   </svg>
 )
 
-/** 侧栏搜索：放大镜，用于搜索历史对话 */
 export const IconSidebarSearchOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -610,7 +593,6 @@ export const IconSidebarSearchOutline16 = () => (
   </svg>
 )
 
-/** 模型：芯片外形，用于输入框的模型选择 */
 export const IconModelOutline14 = () => (
   <svg width={14} height={14} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <rect
@@ -631,7 +613,6 @@ export const IconModelOutline14 = () => (
   </svg>
 )
 
-/** 模型：芯片外形，用于设置页的「模型」分组 */
 export const IconModelOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <rect

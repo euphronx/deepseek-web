@@ -9,11 +9,7 @@ import {
   type SessionIndexEntry,
 } from './format.js'
 
-/**
- * 按格式定义校验，返回只含已定义字段的新对象：容器与元数据严格校验，无法解析的内容片段丢弃。
- * 可空字段必须显式为 null；可选字段允许缺省，存在时严格校验。
- */
-
+/** 按格式定义校验，返回只含已定义字段的新对象：容器与元数据严格校验、无法解析的片段丢弃；可空字段必须显式为 null，可选字段允许缺省 */
 type Read<T> = (value: unknown) => T
 
 const invalid = () => fail('backupIncomplete')
@@ -30,7 +26,6 @@ const boolean: Read<boolean> = (value) => (typeof value === 'boolean' ? value : 
 const number: Read<number> = (value) =>
   typeof value === 'number' && Number.isFinite(value) ? value : invalid()
 
-/** 非负安全整数（u32 等） */
 const count: Read<number> = (value) =>
   Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : invalid()
 

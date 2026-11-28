@@ -17,6 +17,7 @@ export const Markdown = memo(function Markdown({
   cacheKey,
   className,
   disableLink,
+  disableCanvas = false,
   sources,
 }: {
   content: string
@@ -24,6 +25,7 @@ export const Markdown = memo(function Markdown({
   cacheKey: string
   className?: string
   disableLink: boolean
+  disableCanvas?: boolean
   sources?: Source[]
 }) {
   const scrollToBottom = useScrollToBottom()
@@ -38,6 +40,7 @@ export const Markdown = memo(function Markdown({
       className={className}
       ast={ast}
       loading={loading}
+      allowCanvas={!disableCanvas}
       onUpdate={scrollToBottom}
     />
   ) : null

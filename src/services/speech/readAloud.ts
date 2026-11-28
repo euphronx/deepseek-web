@@ -5,11 +5,7 @@ import { classifyApiError } from '../api/errors.js'
 import { synthesize, TTS_SAMPLE_RATE } from '../api/speech.js'
 import { getActiveConnection, useSettings } from '../settings.js'
 
-/**
- * 朗读：同一时间只读一条回复。
- * 请求 TTS 的裸 PCM 流，边收边用 AudioContext 按顺序排程播放，首帧到达即出声。
- * 状态：loading（已请求、未出声）→ playing → 结束回到 idle。
- */
+/** 朗读：同一时间只读一条回复；请求 TTS 的裸 PCM 流，边收边用 AudioContext 按顺序排程播放，首帧到达即出声（loading → playing → idle） */
 export type ReadAloudStatus = 'idle' | 'loading' | 'playing'
 
 type ReadAloudState = {
@@ -34,7 +30,6 @@ const finish = (controller: AbortController) => {
   useReadAloud.setState({ messageId: null, status: 'idle' })
 }
 
-/** 停止当前朗读（发送、停止生成、切换会话等场景调用） */
 export const stopReadAloud = () => {
   if (current) {
     const { controller } = current
@@ -73,10 +68,7 @@ export const describeReadAloudError = (error: unknown): TranslationMessage | str
   }
 }
 
-/**
- * 开始朗读一条回复的正文；同一条正在朗读时调用等于停止。
- * 必须在点击事件中同步调用：AudioContext 需要用户手势才能出声。
- */
+/** 开始朗读一条回复的正文，同一条正在朗读时等于停止；必须在点击事件中同步调用——AudioContext 需要用户手势才能出声 */
 export const toggleReadAloud = (
   messageId: string,
   text: string,

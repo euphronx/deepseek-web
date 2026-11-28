@@ -4,18 +4,9 @@ import { useTranslate } from '../../i18n/index.js'
 import { IconCloseOutline16 } from '../base/icons.js'
 import styles from './ImagePreview.module.css'
 
-/** 图片四周留白，避免贴边 */
 const VIEWPORT_PADDING = 0
 
-/**
- * 按「contain」算出图片在视口里的显示尺寸：等比缩放到刚好放进视口。
- * 官方同样是用 JS 把算好的宽高写到元素上（例如 width: 1428px; height: 418.626px），
- * 而不是让 <img> 自己撑满视口 —— 元素盒子必须等于图片的显示区域，
- * 否则它会把整块遮罩盖住，点空白处就关不掉。
- *
- * 缩放上限是 1：大图按视口缩小（这是绝大多数情况），小图保持原始尺寸，
- * 不做放大 —— 放大小图只会糊掉画质，反而看不清。
- */
+/** 元素盒子必须等于图片显示区域，否则会盖住遮罩、点空白关不掉；缩放上限为 1，小图不放大 */
 const fitToViewport = (naturalWidth: number, naturalHeight: number) => {
   const maxWidth = window.innerWidth - VIEWPORT_PADDING * 2
   const maxHeight = window.innerHeight - VIEWPORT_PADDING * 2
@@ -29,12 +20,7 @@ const fitToViewport = (naturalWidth: number, naturalHeight: number) => {
   }
 }
 
-/**
- * 全屏图片预览，规格取自网页版（FancyBox）：
- * 近黑遮罩铺满视口，图片按比例缩放到视口内并居中，右上角一枚圆形关闭按钮。
- *
- * 挂在 body 上（portal），避免被消息里的 <p>/<li> 等排版容器影响。
- */
+/** 规格取自网页版 FancyBox；挂在 body 上（portal），避免受消息里 <p>/<li> 等排版容器影响 */
 export const ImagePreview = ({
   url,
   alt,
@@ -47,7 +33,6 @@ export const ImagePreview = ({
   const t = useTranslate()
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
 
-  // Esc 关闭；打开期间锁住页面滚动
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {

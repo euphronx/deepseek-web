@@ -52,17 +52,10 @@ import { Spectrum } from './Spectrum.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
 
-/** 推理强度的显示名直接用 API 的枚举值（首字母大写），不另起中文名：
- *  这些值是「给多少力气」，自造的「快速 / 标准 / 深入」既不准确，
- *  其中的 Deep 还会和旁边的 DeepThink 开关撞车。 */
+/** 强度显示名直接用 API 枚举值（首字母大写），不自造中文名：Deep 会和旁边的 DeepThink 开关撞车 */
 const effortLabelOf = (value: ReasoningEffort) => value[0].toUpperCase() + value.slice(1)
 
-/**
- * 模型选择：两层菜单。
- *
- * 第一层只有两行入口（模型 / 推理强度），各自显示当前值；点进去才是列表。
- * 平铺成一个长列表时，模型项和强度项混在一起分不清哪个是哪个。
- */
+/** 两层菜单：第一层两个入口各自显示当前值；平铺成一条长列表时分不清模型项和强度项 */
 const ModelPicker = () => {
   const t = useTranslate()
   const providers = useSettings((state) => state.providers)
@@ -76,7 +69,6 @@ const ModelPicker = () => {
   /** 当前模型支持的强度档位；空数组表示不支持深度思考，菜单里不出现这一行 */
   const efforts = modelEfforts(model)
   const showEffort = efforts.length > 0
-  /** 真实生效的档位：保存的强度不在当前模型支持范围内时回落到最强档 */
   const effectiveEffort = resolveEffort(model, effort)
   const [open, setOpen] = useState(false)
   const [pane, setPane] = useState<'root' | 'model' | 'effort'>('root')
@@ -203,7 +195,6 @@ const ModelPicker = () => {
   )
 }
 
-/** 输入框：自适应高度的文本框 + 文件 + 深度思考与智能搜索开关 + 语音输入 + 发送 / 停止 */
 export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: string | null }) {
   // 切换目标时释放录音、转写和 DOM 状态；文字与附件由草稿服务保留。
   return <Input key={sessionId === null ? 'new' : `session:${sessionId}`} sessionId={sessionId} />
@@ -224,7 +215,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const search = useSettings((state) => state.search)
   /** 设置弹窗打开时不抢焦点，把光标留给弹窗里的输入框 */
   const settingsOpen = useSettingsDialog((state) => state.open)
-  /** 当前模型是否接受图片；切换模型后文件选择器的过滤条件跟着变 */
   const acceptsImage = useSettings((state) => {
     const provider =
       state.providers.find((item) => item.id === state.activeProviderId) ?? state.providers[0]
@@ -234,7 +224,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     const model = provider.models.find((item) => item.id === state.activeModelId) ?? provider.models[0]
     return modelAccepts(provider, model, 'image')
   })
-  /** 当前模型是否支持深度思考；不支持时隐藏开关 */
   const supportsReasoning = useSettings((state) => {
     const provider =
       state.providers.find((item) => item.id === state.activeProviderId) ?? state.providers[0]
@@ -292,7 +281,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   )
   const dragging = useFileDrop(acceptFiles)
 
-  /** 转写结果插入到光标处，并把光标移到插入内容之后 */
   const voice = useVoiceInput((transcript) => {
     const textarea = textareaRef.current
     const current = getDraft(sessionId).text
@@ -320,7 +308,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   // 移动端录音时用频谱替代输入框内容
   const recording = voice.status === 'recording'
 
-  // 排队、上传中或上传失败的附件都留在输入框，全部上传成功后才能发送
   const canSend = !importingHistory && !streaming && voice.status === 'idle' && draftReady
 
   const send = () => {
@@ -359,9 +346,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           className={clsx(styles.textarea, recording && isMobile && styles.textareaHidden)}
           placeholder={t('chatInputPlaceholderChat')}
           rows={2}
-          // 移动端不自动聚焦，避免一打开就弹出键盘；
-          // 设置弹窗打开时也不抢焦点：首次进入是先去填 API Key，
-          // 输入框会在会话就绪后重挂载，这里抢一次光标就把弹窗里的焦点顶掉了。
+          // 移动端不自动聚焦，避免一打开就弹出键盘；设置弹窗打开时也不抢焦点
           autoFocus={!isMobile && !settingsOpen}
           disabled={importingHistory}
           value={text}
@@ -393,9 +378,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </div>
       </div>
       <div className={styles.functionRow}>
-        {/* 深度思考 / 智能搜索开关，tooltip 在按钮上方 */}
         <div ref={togglesRef} className={styles.toggles}>
-          {/* 模型不支持深度思考时不显示这个开关，避免开了也没效果 */}
           {supportsReasoning ? (
             <Tooltip content={t('deactivatedThinkTooltip')}>
               <button

@@ -10,10 +10,7 @@ import type {
   WebSearchToolResultBlock,
 } from './types.js'
 
-/**
- * 线上工具调用 → 本地内容块。
- * 界面时间线、来源面板、归档与请求回传都消费本地块，线上结构只在这里出现一次。
- */
+/** 线上工具调用 → 本地内容块：时间线、来源面板、归档与回传都消费本地块，线上结构只在这里出现一次 */
 
 /** 线上 action 与本地 input 同名，只差一个 type 字段 */
 const toInput = (action: ChatToolAction): ServerToolInput => {
@@ -65,7 +62,6 @@ export const toBlocks = (call: ChatToolCall): ServerToolBlock[] => {
     caller: { type: 'direct' },
     kind: call.kind,
   }
-  // 刚开始的调用还没有结果，界面按「进行中」显示
   if (call.status === 'in_progress') {
     return [useBlock]
   }

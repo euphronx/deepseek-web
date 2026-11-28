@@ -394,12 +394,7 @@ const waitForIdle = (sessionId?: string) =>
     })
   })
 
-/**
- * 写入历史对话：先写暂存，成功后按模式落盘。
- * - `replace`：清空旧记录后整体搬入（导入整库、删除全部）；
- * - `merge`：同 id 的会话被替换，其余保留（导入单个会话）。
- * 期间停止生成并禁止修改会话；失败时清除暂存，保留原有记录。
- */
+/** 写入历史对话：先写暂存再按模式落盘（replace 清空整体搬入，merge 同 id 替换其余保留）；期间停止生成并禁改，失败时清除暂存 */
 const runHistoryWrite = async (
   write: () => Promise<void>,
   mode: 'replace' | 'merge'
@@ -504,10 +499,7 @@ export const renameSession = (id: string, title: string) => {
   }
 }
 
-/**
- * 切换会话置顶。置顶与时间分组并列：置顶的会话单独成组排在最前。
- * 只改列表元数据，不触碰消息，也不影响 updatedAt。
- */
+/** 切换会话置顶：只改列表元数据，不触碰消息，也不影响 updatedAt */
 export const togglePinSession = (id: string) => {
   if (get().importingHistory || deletingSessions.has(id)) {
     return
@@ -534,10 +526,7 @@ export const togglePinSession = (id: string) => {
   void db.pinSession(id, pinned).catch(db.reportStorageError('pin session'))
 }
 
-/**
- * 删除会话；本地原件仅在没有其他会话引用时清理。远端文件不删：导入、编辑、重新生成都会复用同一个附件，
- * 同一服务端文件可能被多个会话引用，不维护引用计数。
- */
+/** 删除会话；本地原件仅在没有其他会话引用时清理。远端文件不删：同一服务端文件可能被多个会话引用，不维护引用计数 */
 export const removeSession = (id: string): Promise<boolean> => {
   const task = removeSessionData(id).finally(() => deletionTasks.delete(task))
   deletionTasks.add(task)
@@ -598,10 +587,7 @@ const removeSessionData = async (id: string): Promise<boolean> => {
 
 export const stopReply = (sessionId: string) => getStreamController(sessionId)?.abort()
 
-/**
- * 提交指定会话的最新草稿；null 表示新建会话。
- * 同步接收成功才清空草稿，附件原件由会话接管；保存失败仍通过保存入口重试。
- */
+/** 提交指定会话的最新草稿；null 表示新建会话。同步接收成功才清空草稿，保存失败仍通过保存入口重试 */
 export const sendMessage = (targetSessionId: string | null) => {
   if (get().importingHistory || !get().ready) {
     return false
@@ -834,10 +820,7 @@ const saveServerIds = (sessionId: string, serverIds: Map<string, string>) => {
   persist(sessionId)
 }
 
-/**
- * 附件的服务端 id：已有直接用；正在上传的等待同一任务；否则读取本地原件补传。
- * 本地也没有原件（导入的文档附件只有元数据）时返回 null，该附件只展示、不进入请求。
- */
+/** 附件的服务端 id：已有直接用，正在上传的等待同一任务，否则读本地原件补传；本地没有原件时返回 null，该附件只展示、不进请求 */
 const ensureServerId = async (
   connection: ApiConnection,
   file: FileAttachment
@@ -872,12 +855,7 @@ const refreshRequest = (sessionId: string, request: Request): Request => {
   }
 }
 
-/**
- * 发送前补齐附件的 serverId。
- * - 本轮提问的附件并行补齐，任一失败则整体失败，已成功的照常写回，重试时复用成功结果；
- * - 历史轮次（仅进入上下文的）中没有 serverId 的附件，多为导入的图片：从最新的消息往前逐张补传，
- *   失败静默跳过，该附件不进入本次请求，下次发送时再试。
- */
+/** 发送前补齐附件 serverId：本轮提问的附件并行补齐，任一失败即整体失败；历史轮次中没有 serverId 的附件从最新往前逐张补传，失败静默跳过 */
 const prepareFiles = async (
   connection: ApiConnection,
   sessionId: string,
@@ -961,11 +939,7 @@ const collectServerFileIds = (request: Request): Set<string> => {
   return ids
 }
 
-/**
- * 服务端判定 file_id 失效时，清掉对应附件的 serverId 并丢弃旧的上传任务，
- * 下一次补齐会重新读取本地原件上传。报错里点名了 file_id 就只重置这些，
- * 没点名（如 invalid file_id）则重置本次请求用到的全部附件。
- */
+/** file_id 失效时清掉对应附件的 serverId 并丢弃旧上传任务：报错里点名了就只重置这些，没点名则重置本次请求用到的全部附件 */
 const reuploadInvalidatedFiles = (sessionId: string, request: Request, error: unknown): boolean => {
   if (!(error instanceof ApiError) || !getFileErrorCode(error)) {
     return false
@@ -1023,11 +997,7 @@ const waitForRetry = (attempt: number, signal: AbortSignal) =>
     signal.addEventListener('abort', onAbort, { once: true })
   })
 
-/**
- * 请求并消费流：先补齐附件的 serverId，再发请求；流式增量按动画帧刷新内存，完成、失败或停止后落盘。
- * 补传失败时回复记为 upload 错误，可重试。
- * 服务端判定 file_id 失效时重新补传后重发，退避重试且次数有上限，超过则按原始报错收尾。
- */
+/** 请求并消费流：先补齐附件 serverId 再发请求，流式增量按动画帧刷新内存，完成、失败或停止后落盘；file_id 失效时重新补传后重发 */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const controller = new AbortController()
   // 本轮固定使用开始时的 provider / 模型与推理强度，中途切换设置不影响已发出的这一轮；

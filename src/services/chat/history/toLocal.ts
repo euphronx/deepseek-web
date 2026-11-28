@@ -100,11 +100,8 @@ const unavailable: WebFetchToolResultBlock['content'] = {
 }
 
 /**
- * 片段一次性转换为正式内容块，展示、请求和导出共用：
- * - 普通搜索与边想边搜共用 TOOL_SEARCH，以同一回复是否有打开 / 查找网页来区分；
- * - READ_LINK 将 URL、标题和签名存入工具结果；仅含签名的结果也保留；
- * - 没有链接的 TOOL_OPEN 不展示；
- * - 没有对应展示的片段直接丢弃。
+ * 片段一次性转换成正式内容块（展示、请求和导出共用）：普通搜索与边想边搜共用 TOOL_SEARCH，靠同一回复是否打开/查找网页区分。
+ * READ_LINK 把 URL、标题和签名存进工具结果（仅含签名的也保留）；没有链接的 TOOL_OPEN 与无对应展示的片段直接丢弃。
  */
 const toBlocks = (fragments: Fragment[], messageId: string): ReplyBlock[] => {
   const searchKind = fragments.some(
@@ -239,10 +236,7 @@ const toAssistant = (message: ChatMessage): AssistantMessage => {
   }
 }
 
-/**
- * 按 id 排序还原消息树：父消息的 id 必须更小、角色交替、根为提问。
- * current_message_id 到根的路径为当前分支；其余节点默认选中 id 最大的子消息。
- */
+/** 按 id 排序还原消息树：父消息 id 必须更小、角色交替、根为提问；current_message_id 到根的路径为当前分支，其余节点默认选 id 最大的子消息 */
 const buildTree = (file: SessionFile): Pick<Session, 'messages' | 'rootMessageId'> => {
   const sorted = file.messages.toSorted((a, b) => a.id - b.id)
   const byId = new Map<number, Message>()

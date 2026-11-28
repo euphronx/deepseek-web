@@ -30,22 +30,13 @@ export type AnchoredOptions = {
   alignOffset?: number
   /** 与触发元素之间的间距 */
   offset?: number
-  /**
-   * 浮层纵向可用高度的上限。给出时按视口剩余空间收缩并允许滚动，
-   * 未给出时按浮层自身高度整体摆放。
-   */
+  /** 纵向可用高度上限；给出时按视口剩余空间收缩并允许滚动 */
   maxHeight?: number
   /** 判定「空间不足、需要翻面」的最小纵向空间 */
   minSpace?: number
-  /**
-   * 用触发元素的第一个子元素作为测量与对齐基准。触发元素自身不产生盒子时
-   * （如 display: contents），它的 getBoundingClientRect 是空矩形。
-   */
+  /** 用第一个子元素测量：触发元素自身不产生盒子时（display: contents）rect 是空矩形 */
   measureFirstChild?: boolean
-  /**
-   * 浮层内容标识，变化时在绘制前同步重新测量。内容变化交给 ResizeObserver 会先按
-   * 旧位置绘制一帧再回弹，所以需要这个同步入口。
-   */
+  /** 内容标识，变化时绘制前同步重测——交给 ResizeObserver 会先按旧位置画一帧再回弹 */
   measureKey?: unknown
 }
 
@@ -62,7 +53,6 @@ const alignLeft = (anchor: DOMRect, width: number, align: Align, alignOffset: nu
   return clampLeft(anchor.left + alignOffset, width)
 }
 
-/** 只有一侧放得下时用那一侧；两侧都放得下用优先侧；都放不下时退到空间更大的一侧 */
 const resolveSide = (spaceAbove: number, spaceBelow: number, preferred: Side, needed: number) => {
   const fitsAbove = spaceAbove >= needed
   const fitsBelow = spaceBelow >= needed
@@ -78,10 +68,7 @@ const resolveSide = (spaceAbove: number, spaceBelow: number, preferred: Side, ne
   return spaceAbove > spaceBelow ? 'top' : 'bottom'
 }
 
-/**
- * 相对触发元素给浮层定位。浮层挂在 body 上并用 position: fixed 按视口坐标摆放，
- * 因此需要在挂载后测量自身尺寸：未测量到之前位置为 null。
- */
+/** 浮层挂在 body 上按视口坐标 fixed 定位；挂载测量出尺寸前 position 为 null */
 export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement>(
   open: boolean,
   {
@@ -99,7 +86,6 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
   const floatingRef = useRef<F | null>(null) as MutableRefObject<F | null>
   const [position, setPosition] = useState<AnchoredPosition | null>(null)
 
-  /** 位置没有实际变化时不更新状态，避免重新测量引起多余渲染 */
   const applyPosition = useCallback((next: AnchoredPosition) => {
     setPosition((previous) =>
       previous &&
@@ -112,7 +98,6 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     )
   }, [])
 
-  /** 触发元素自身不产生盒子时（如 display: contents），用它第一个子元素测量 */
   const getAnchor = useCallback(
     () =>
       measureFirstChild
@@ -121,7 +106,6 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     [anchorRef, measureFirstChild]
   )
 
-  // 测量只在浮层打开且已挂载后进行，ref 对象稳定，回调不随渲染重建
   const update = useCallback(() => {
     const anchor = getAnchor()
     const floating = floatingRef.current
@@ -129,8 +113,7 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
       return
     }
     const rect = anchor.getBoundingClientRect()
-    // 锚点不可见（display:none、v-if 卸载等）时尺寸全为 0。
-    // 这种时候不能用它算位置，否则浮层会被摆到视口左上角；保持上一次的位置。
+    // 锚点不可见时 rect 全为 0，用它算位置会把浮层摆到视口左上角；保持上一次的位置
     if (rect.width === 0 && rect.height === 0) {
       return
     }
@@ -149,7 +132,6 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
 
     const resolved = resolveSide(spaceAbove, spaceBelow, side, minSpace)
     const available = Math.max(0, resolved === 'top' ? spaceAbove : spaceBelow)
-    // 内容比可用空间小时按内容收口，避免浮层留出多余空白
     const height = Math.max(40, Math.min(maxHeight, available, floating.scrollHeight + 2))
     applyPosition({
       top:
@@ -161,17 +143,13 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     })
   }, [align, alignOffset, applyPosition, floatingRef, getAnchor, maxHeight, minSpace, offset, side])
 
-  // 打开时与内容变化时同步测量，必须在绘制前完成
   useLayoutEffect(() => {
     if (open) {
       update()
     }
   }, [measureKey, open, update])
 
-  /*
-   * 打开期间跟踪渲染时无法预知的位置来源：浮层或触发元素尺寸变化、窗口尺寸变化、
-   * 任意滚动容器滚动。对应 @floating-ui 的 autoUpdate，避免浮层停在旧位置。
-   */
+  /* 打开期间跟踪渲染时无法预知的位置变化：浮层或锚点尺寸、窗口尺寸、任意滚动容器滚动（对应 @floating-ui autoUpdate） */
   useLayoutEffect(() => {
     if (!open) {
       return
@@ -204,7 +182,6 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
   return { anchorRef, floatingRef, position }
 }
 
-/** 点击浮层与触发元素之外、或按 Esc 时关闭 */
 export const useDismiss = (
   open: boolean,
   refs: RefObject<HTMLElement | null>[],

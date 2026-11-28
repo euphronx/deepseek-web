@@ -51,11 +51,6 @@ import { showToast } from '../base/toastState.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import styles from './Settings.module.css'
 
-/**
- * 设置弹窗：分「通用设置」（主题、语言、朗读音色、位置）、「模型」（对话模型与 API Key）
- * 与「数据管理」（导入、导出、删除）。
- * 桌面端为居中弹窗、左侧导航；移动端为底部弹层、导航横排在内容上方
- */
 export const SettingsDialog = () => {
   const open = useSettingsDialog((state) => state.open)
   return open ? <SettingsContent /> : null
@@ -73,9 +68,7 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
 
 const SettingsContent = () => {
   const t = useTranslate()
-  // 打开时按调用方指定的分组选中，之后在弹窗内切换
   const [section, setSection] = useState(() => useSettingsDialog.getState().section)
-  // 切换分组不丢失导入状态
   const historyImport = useHistoryImport()
   const historyDelete = useHistoryDelete()
   const replacingHistory = useChatStore((state) => state.importingHistory)
@@ -408,10 +401,6 @@ const themeOptions: { value: ThemePreference; label: TranslationKey; icon: React
   },
 ]
 
-/**
- * 主题项：标题下方浅色 / 深色 / 跟随系统三个选块。
- * 与下方语言选项连续排列。
- */
 const ThemeSetting = () => {
   const t = useTranslate()
   const themePreference = useSettings((state) => state.themePreference)
@@ -459,8 +448,7 @@ const ModelSettings = () => {
   const providers = useSettings((state) => state.providers)
   const activeProviderId = useSettings((state) => state.activeProviderId)
   const activeModelId = useSettings((state) => state.activeModelId)
-  // 当前供应商还没有 Key 时直接展开它的表单：首次使用的唯一任务是填 Key，
-  // 停在一张没有输入框的列表上等于让人自己找路。
+  // 当前供应商还没有 Key 时直接展开它的表单：首次使用的唯一任务是填 Key
   const [editing, setEditing] = useState<ModelProvider | null>(() => {
     const active = providers.find((item) => item.id === activeProviderId) ?? providers[0]
     return active && !active.apiKey ? active : null
@@ -556,10 +544,7 @@ const ModelSettings = () => {
 /** 推理强度的显示名，与输入框的模型菜单保持一致：直接用 API 枚举值 */
 const effortLabelOf = (value: string) => value[0].toUpperCase() + value.slice(1)
 
-/**
- * 把容量输入框的文字解析成正整数：空串清除声明，非数字或非正数一律视为清除。
- * 不做单位换算——这里填的是原始 token 数，写 128K 只会被当成非法值。
- */
+/** 把容量输入框的文字解析成正整数：空串清除声明，非数字或非正数一律视为清除；不做单位换算，写 128K 只会被当成非法值 */
 const parseCapacity = (text: string): number | undefined => {
   const trimmed = text.trim()
   if (!trimmed) {
@@ -587,28 +572,20 @@ const ProviderForm = ({
     setDraft((value) => ({ ...value, ...patch }))
     setSaveError(null)
   }
-  /**
-   * 保存时落盘的地址：先规范化再写，末尾斜杠、误填的 /chat/completions 都在这步去掉。
-   * 留空表示用内置默认地址，不算格式错误。
-   */
+  /** 保存时落盘的地址：先规范化再写（去掉末尾斜杠与误填的 /chat/completions）；留空表示用内置默认地址，不算格式错误 */
   const baseUrl = normalizeBaseUrl(draft.baseUrl)
   const baseUrlInvalid = draft.baseUrl.trim() !== '' && baseUrl === ''
   /** 地址改过要重新校验：同一个 Key 会被发到另一台服务器上 */
   const baseUrlChanged = baseUrl !== normalizeBaseUrl(provider.baseUrl)
 
-  /**
-   * Key 的编辑态，照原 ApiKeyField 的做法：
-   * 已保存的 Key 只显示掩码，点编辑按钮才出现输入框；
-   * 输入框从空开始，绝不把已存的 Key 填进去。
-   */
+  /** Key 编辑态：已保存的 Key 只显示掩码，点编辑按钮才出现输入框；输入框从空开始，绝不把已存的 Key 填进去 */
   const savedKey = provider.apiKey
   const [keyEditing, setKeyEditing] = useState(savedKey === '')
   const [keyDraft, setKeyDraft] = useState('')
 
   const isMobile = useIsMobile()
   const keyInputRef = useRef<HTMLInputElement>(null)
-  // 还没有 Key 时把光标放进输入框：首次进来唯一要做的事就是填它。
-  // 移动端不自动聚焦，否则一打开就弹键盘盖住半个屏幕。
+  // 还没有 Key 时把光标放进输入框；移动端不自动聚焦，否则一打开就弹键盘
   const missingKey = savedKey === ''
   useEffect(() => {
     if (missingKey && !isMobile) {
@@ -619,12 +596,7 @@ const ProviderForm = ({
   /** 界面上要保存的 Key：编辑过就用新值，否则沿用已存的 */
   const nextApiKey = keyEditing ? keyDraft.trim() : savedKey
 
-  /**
-   * 保存：填了 Key 或改了地址就先校验，通过才落盘。
-   * 与原实现一致——验证是保存的一部分，不是一个独立步骤；
-   * 校验用的是表单里正在编辑的（已规范化的）地址，不是已保存的那个。
-   * 地址变了也要验：否则同一个 Key 会在没人察觉的情况下被发到新地址。
-   */
+  /** 保存：填了 Key 或改了地址就先校验，通过才落盘；地址变了也要验，否则同一个 Key 会在没人察觉时被发到新地址 */
   const submit = async () => {
     if (saving) {
       return
@@ -843,12 +815,7 @@ const ProviderForm = ({
   )
 }
 
-/**
- * 单个模型编辑：容量、输入模态与推理强度都在这里配。
- *
- * 只有输入模态会从 provider 的默认值预填——那是 provider 唯一持有的能力默认；
- * 容量属于模型自身，没有可继承的来源。
- */
+/** 单个模型编辑：容量、输入模态与推理强度都在这里配；只有输入模态从 provider 默认值预填，容量属于模型自身 */
 const ModelForm = ({
   model,
   provider,

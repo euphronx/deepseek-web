@@ -46,10 +46,7 @@ export const groupSessions = (sessions: SessionSummary[], now: number, t = trans
   return groups
 }
 
-/**
- * 按关键词筛选会话：标题命中，或会话正文命中（由 bodyIndex 提供）。
- * 关键词按空白拆成多个词，全部命中才算匹配；空白关键词返回全部。
- */
+/** 按关键词筛选：标题或会话正文命中；关键词按空白拆成多个词，全部命中才算匹配 */
 export const filterSessions = (
   sessions: SessionSummary[],
   keyword: string,

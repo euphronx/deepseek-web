@@ -14,19 +14,10 @@ export type ReasoningEffort = 'low' | 'high' | 'max'
 /** 服务端内容审核档位；`none` 表示请求里不带 safety_check */
 export type SafetyLevel = 'high' | 'low' | 'none'
 
-/**
- * 模型接受的输入类型。
- * `undefined` 表示未声明（按文本处理），数组里没有 'image' 就是明确不支持图片。
- * 与 DSH 的 `inputModalities` 同一套语义：未声明 = 未知，显式缺席 = 负能力。
- */
+/** 模型接受的输入类型：未声明按文本处理，数组里没有 'image' 就是明确不支持 */
 export type ModelModality = 'text' | 'image'
 
-/**
- * 一个模型。`id` 是发给 API 的模型标识，`name` 只用于显示。
- *
- * 能力字段与 DSH 的 `PiAiModelProfile` 同构：模型上声明的覆盖 provider 默认值，
- * 未声明则继承 provider 级默认。
- */
+/** 一个模型：`id` 发给 API，`name` 只用于显示；能力字段未声明时继承 provider 默认 */
 export type ModelProfile = {
   /** 模型标识，如 deepseek-flash */
   id: string
@@ -38,19 +29,11 @@ export type ModelProfile = {
   maxTokens?: number
   /** 输入模态；未声明时继承 provider 默认 */
   inputModalities?: ModelModality[]
-  /**
-   * 该模型支持的推理强度，按由弱到强排列；空表示不支持深度思考。
-   * 用数组而不是布尔：有的模型只提供其中几档，整数索引会错位。
-   */
+  /** 该模型支持的推理强度，由弱到强；空表示不支持深度思考 */
   reasoningEfforts?: ReasoningEffort[]
 }
 
-/**
- * 一个模型供应商：端点 + 凭据 + 输入模态默认值，下挂一组模型。
- *
- * 与 DSH 的 provider → models 结构一致：凭据、地址和输入模态默认值属于 provider；
- * **容量（上下文窗口、输出上限）属于模型**，不在这里设。
- */
+/** 一个模型供应商：端点 + 凭据 + 输入模态默认值；容量属于模型，不在这里设 */
 export type ModelProvider = {
   id: string
   /** 显示名，如「DeepSeek 官方」 */
@@ -370,13 +353,7 @@ export const getApiKey = (): string => getActiveProvider().apiKey
 export const getApiBaseUrl = (): string =>
   normalizeBaseUrl(getActiveProvider().baseUrl) || __API_ORIGIN__
 
-/**
- * 一次请求要用的凭据与地址。
- *
- * 两者必须出自同一个 provider 的同一次读取。上传会排队、补传可能几十秒，
- * 如果在发请求那一刻才分别去读「当前 Key」和「当前地址」，中途切换供应商
- * 就会把 A 的 Key 打到 B 的地址上。
- */
+/** 一次请求要用的凭据与地址；两者必须同一次读取，否则中途切换供应商会把 A 的 Key 打到 B 的地址上 */
 export type ApiConnection = { apiKey: string; baseUrl: string }
 
 /** 由某个 provider 取出 connection；地址按同一套规则规范化后使用 */
@@ -392,10 +369,8 @@ export const getActiveConnection = (): ApiConnection => connectionOf(getActivePr
 export const getActiveModel = (): string => getActiveModelProfile().id
 
 /**
- * 是否为 DeepSeek 官方供应商。
- * 只有官方支持这套扩展：联网搜索 / 读链接工具、safety_check、
- * title、latest_reminder 角色、以及 beta 端点的续写。
- * 地址留空（用内置默认地址）或恰好指向 api.deepseek.com 的都算。
+ * 是否为 DeepSeek 官方供应商：只有官方支持搜索/读链接工具、safety_check、
+ * title、latest_reminder 与 beta 续写。地址留空也算。
  */
 export const isDeepSeekProvider = (provider: ModelProvider): boolean => {
   const base = normalizeBaseUrl(provider.baseUrl)
@@ -405,10 +380,7 @@ export const isDeepSeekProvider = (provider: ModelProvider): boolean => {
 /** 当前供应商是否支持 DeepSeek 扩展能力 */
 export const activeSupportsExtensions = (): boolean => isDeepSeekProvider(getActiveProvider())
 
-/**
- * 模型是否接受某个输入类型：模型声明优先，其次 provider 默认，最后按仅文本。
- * 都不声明时不能假定能看图，否则传过去只会换回一个 400。
- */
+/** 模型是否接受某个输入类型：模型声明优先，其次 provider 默认，最后按仅文本 */
 export const modelAccepts = (
   provider: ModelProvider,
   model: ModelProfile | undefined,
@@ -419,11 +391,7 @@ export const modelAccepts = (
 export const activeAcceptsImage = (): boolean =>
   modelAccepts(getActiveProvider(), getActiveModelProfile(), 'image')
 
-/**
- * 模型支持的推理强度，按由弱到强排列；空表示不支持深度思考。
- * 强度和模态不同，不设 provider 级默认：同一家的模型档位经常不一样，
- * 未声明就按不支持处理，免得把不支持的档位发出去。
- */
+/** 模型支持的推理强度，由弱到强；不设 provider 级默认，未声明即不支持 */
 export const modelEfforts = (model: ModelProfile | undefined): ReasoningEffort[] =>
   model?.reasoningEfforts ?? []
 
@@ -435,10 +403,7 @@ export const modelSupportsReasoning = (model: ModelProfile | undefined): boolean
 export const activeSupportsReasoning = (): boolean =>
   modelSupportsReasoning(getActiveModelProfile())
 
-/**
- * 把任意强度收敛到该模型支持的档位：本身支持就原样用，
- * 否则回落到该模型支持的最强档，避免把不支持的档位发出去。
- */
+/** 收敛到该模型支持的档位：不支持就回落到最强档 */
 export const resolveEffort = (
   model: ModelProfile | undefined,
   effort: ReasoningEffort
@@ -495,11 +460,7 @@ export const saveProvider = (provider: ModelProvider) => {
   )
 }
 
-/**
- * 删除 provider。
- * 内置的 DeepSeek 不能删：它的端点、能力和默认值由本文件维护，
- * 删掉之后没有可以回落的官方配置。其余 provider 至少保留一个。
- */
+/** 删除 provider：内置的不能删，其余至少留一个 */
 export const removeProvider = (id: string) => {
   if (id === DEFAULT_PROVIDER.id) {
     return
@@ -519,10 +480,7 @@ export const removeProvider = (id: string) => {
 export const isBuiltinProvider = (provider: ModelProvider): boolean =>
   provider.id === DEFAULT_PROVIDER.id
 
-/**
- * 切换当前模型。
- * 模型不属于该 provider 时回落到它的第一个模型，避免出现指向不存在模型的组合。
- */
+/** 切换当前模型；不属于该 provider 时回落到它的第一个模型 */
 export const setActiveModel = (providerId: string, modelId: string) => {
   const provider = useSettings.getState().providers.find((item) => item.id === providerId)
   const resolvedModelId =

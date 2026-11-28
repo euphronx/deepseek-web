@@ -2,10 +2,7 @@
   margin-bottom: 10px;
 }
 
-/*
- * 标题条照 chat.deepseek.com：34px 固定高度、sticky 吸在滚动区顶部（z-index 7），
- * 展开后正文从它下面滑过，所以必须有和页面一样的实心底色。
- */
+/* 照 chat.deepseek.com：34px 高、sticky 吸顶、z-index 7；正文从下面滑过，所以必须有实心底色 */
 .title {
   position: sticky;
   top: 0;

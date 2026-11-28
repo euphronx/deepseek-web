@@ -1,9 +1,6 @@
 import { ApiError } from './client.js'
 
-/**
- * 接口失败的统一分类。各调用方按自己的场景给同一种情况配不同文案，
- * 例如余额不足在回答、上传、朗读里措辞不同，所以这里只归类，不生成文案。
- */
+/** 接口失败的统一分类：这里只归类不生成文案，各调用方按场景给同一种情况配不同措辞 */
 export type ApiErrorCondition =
   | 'unauthorized'
   | 'insufficientBalance'
@@ -68,10 +65,7 @@ const FILE_ERROR_PATTERNS: ReadonlyArray<readonly [FileErrorCode, RegExp]> = [
   ],
 ]
 
-/**
- * 只识别「附件 file_id 失效」这一类 400：服务端查不到文件、文件数据丢失、file_id 格式非法。
- * 其余错误（限流、余额、purpose 不合规等）不在这里处理，保持原有失败提示。
- */
+/** 只识别「附件 file_id 失效」这一类 400：服务端查不到文件、数据丢失、file_id 格式非法；其余错误保持原有失败提示 */
 export const getFileErrorCode = (error: unknown): FileErrorCode | null => {
   if (!(error instanceof ApiError) || error.status !== 400) {
     return null
@@ -97,9 +91,7 @@ const PARSE_FAILED_PATTERNS = [
   /Failed to recognize the file/i,
 ]
 
-/**
- * 识别 Files API 上传的 400。配额类文案带上限数值，单个 Key 与账号合计（across all sub keys）共用同一提示。
- */
+/** 识别 Files API 上传的 400：配额类文案带上限数值，单个 Key 与账号合计（across all sub keys）共用同一提示 */
 export const getUploadErrorInfo = (error: unknown): UploadErrorInfo | null => {
   if (!(error instanceof ApiError) || error.status !== 400) {
     return null

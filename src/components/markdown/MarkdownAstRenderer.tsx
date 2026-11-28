@@ -21,7 +21,15 @@ const Html = memo(function Html({ value }: { value: string }) {
   return <span className="ds-markdown-html">{value}</span>
 })
 
-const List = memo(function List({ node, loading }: { node: ListNode; loading: boolean }) {
+const List = memo(function List({
+  node,
+  loading,
+  allowCanvas,
+}: {
+  node: ListNode
+  loading: boolean
+  allowCanvas: boolean
+}) {
   const ListTag = node.ordered ? 'ol' : 'ul'
   return (
     <ListTag start={node.ordered ? node.start || undefined : undefined}>
@@ -35,7 +43,11 @@ const List = memo(function List({ node, loading }: { node: ListNode; loading: bo
               // □ U+25A1 / ☑ U+2611
               <span className="ds-markdown-task-checkbox">{checked ? '☑  ' : '□  '}</span>
             ) : null}
-            <MarkdownBlockContentOrDefinitionContent nodes={child.children} loading={loading} />
+            <MarkdownBlockContentOrDefinitionContent
+              nodes={child.children}
+              loading={loading}
+              allowCanvas={allowCanvas}
+            />
           </li>
         )
       })}
@@ -160,9 +172,11 @@ const MarkdownBlockContentOrDefinitionContent = memo(
   function MarkdownBlockContentOrDefinitionContent({
     nodes,
     loading,
+    allowCanvas,
   }: {
     nodes: Array<BlockContent | DefinitionContent>
     loading: boolean
+    allowCanvas: boolean
   }) {
     return nodes.map((node, index) => {
       switch (node.type) {
@@ -173,7 +187,11 @@ const MarkdownBlockContentOrDefinitionContent = memo(
         case 'blockquote':
           return (
             <blockquote key={index}>
-              <MarkdownBlockContentOrDefinitionContent nodes={node.children} loading={loading} />
+              <MarkdownBlockContentOrDefinitionContent
+                nodes={node.children}
+                loading={loading}
+                allowCanvas={allowCanvas}
+              />
             </blockquote>
           )
         case 'html':
@@ -199,12 +217,13 @@ const MarkdownBlockContentOrDefinitionContent = memo(
               code={node.value}
               infostring={node.lang || 'text'}
               loading={loading}
+              allowCanvas={allowCanvas}
             />
           )
         case 'table':
           return <Table node={node} key={index} />
         case 'list':
-          return <List key={index} node={node} loading={loading} />
+          return <List key={index} node={node} loading={loading} allowCanvas={allowCanvas} />
         default:
           // 脚注与定义已在解析时换成段落
           return null
@@ -218,13 +237,14 @@ export const MarkdownAstRenderer = memo(function MarkdownAstRenderer({
   onUpdate,
   className,
   loading = false,
+  allowCanvas = true,
 }: {
   ast: Root
   className?: string
   loading?: boolean
-  /**
-   * layoutEffect 之后触发 -> 进行页面滚动
-   */
+  /** 为 false 时 canvas 代码块只显示原文，不建 iframe */
+  allowCanvas?: boolean
+  /** layoutEffect 之后触发，用于页面滚动 */
   onUpdate: () => void
 }) {
   const onUpdateRef = useRef<() => void>(() => 0)
@@ -236,13 +256,13 @@ export const MarkdownAstRenderer = memo(function MarkdownAstRenderer({
   return useMemo(
     () => (
       <div className={clsx('ds-markdown', className)}>
-        {/* 解析器在根节点下产出块级内容。 */}
         <MarkdownBlockContentOrDefinitionContent
           nodes={ast.children as Array<BlockContent | DefinitionContent>}
           loading={loading}
+          allowCanvas={allowCanvas}
         />
       </div>
     ),
-    [className, ast.children, loading]
+    [className, ast.children, loading, allowCanvas]
   )
 })
