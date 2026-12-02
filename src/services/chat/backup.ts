@@ -1,6 +1,7 @@
 import { formatDate } from '../../utils/format.js'
 import { downloadBlob } from '../../utils/download.js'
 import * as db from './db.js'
+import type { ImportProgressCallback } from './history/importArchive.js'
 import { mergeHistory, replaceHistory, useChatStore } from './store.js'
 import type { Session } from './types.js'
 
@@ -45,6 +46,7 @@ export const exportHistory = (ids?: string[]): Promise<{ name: string; blob: Blo
     return { name: ids?.length === 1 ? chatFileName(now) : backupFileName(now), blob }
   })
 
+/** 导出单个会话：同格式 ZIP，只含这个会话和它自己的附件 */
 export const exportConversation = async (sessionId: string): Promise<void> => {
   const { name, blob } = await exportHistory([sessionId])
   downloadBlob(blob, name)
@@ -53,14 +55,14 @@ export const exportConversation = async (sessionId: string): Promise<void> => {
 /** 导入历史对话：默认按会话 id 合并（同 id 替换、其余保留），overwrite 为 true 时整库替换；先检查 ZIP 格式与版本，校验失败时保留正在生成的回答 */
 export const importHistory = (
   file: File,
-  options: { overwrite?: boolean } = {}
+  options: { overwrite?: boolean; onProgress?: ImportProgressCallback } = {}
 ): Promise<number> =>
   enqueueBackup(async () => {
     const { checkArchiveFormat, importArchive } = await import('./history/importArchive.js')
     await checkArchiveFormat(file)
     return options.overwrite
-      ? replaceHistory(() => importArchive(file))
-      : mergeHistory(() => importArchive(file))
+      ? replaceHistory(() => importArchive(file, options.onProgress))
+      : mergeHistory(() => importArchive(file, options.onProgress))
   })
 
 /** 确认删除后调用：以空历史原子替换全部本地会话与附件，保留 API Key 和其他设置。 */

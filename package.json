@@ -1,6 +1,6 @@
 {
   "name": "deepseek-web",
-  "version": "0.1.0",
+  "version": "0.1.4",
   "description": "Static web chat frontend for the DeepSeek API, modified from deepseek-ai/chat-demo.",
   "license": "MIT",
   "private": true,

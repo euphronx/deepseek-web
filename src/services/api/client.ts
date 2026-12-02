@@ -1,4 +1,5 @@
 import { translate, type TranslationMessage } from '../../i18n/index.js'
+import { resizeUploadImage } from '../../utils/resizeUploadImage.js'
 import { getApiBaseUrl, type ApiConnection } from '../settings.js'
 import { readChatChunk } from './parseChunk.js'
 import { readServerSentEvents } from './sse.js'
@@ -109,7 +110,11 @@ export const uploadFile = async (
 ): Promise<FileObject> => {
   const form = new FormData()
   form.append('purpose', purpose)
-  form.append('file', file)
+  // 长边超过 4096px 的图片先按比例缩，服务端会拒绝过大的图
+  form.append(
+    'file',
+    file.type.startsWith('image/') ? await resizeUploadImage(file, signal) : file
+  )
   const response = await request(`${connection.baseUrl}/files`, {
     method: 'POST',
     headers: authHeaders(connection.apiKey),
