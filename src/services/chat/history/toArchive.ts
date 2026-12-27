@@ -149,7 +149,8 @@ const assistantFragments = (message: AssistantMessage): Fragment[] => {
                   block.elapsedSeconds ??
                   (block.startedAt === undefined || block.endedAt === undefined
                     ? null
-                    : (block.endedAt - block.startedAt) / 1000),
+                    : // 时钟回拨等情况下 end 可能早于 start，负数会被导入方判成非法
+                      Math.max(0, (block.endedAt - block.startedAt) / 1000)),
               },
             ]
           : []
