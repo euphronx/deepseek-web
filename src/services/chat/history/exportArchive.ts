@@ -20,6 +20,11 @@ export const exportArchive = async (
   const index: SessionIndexEntry[] = []
   const originals = new Map<string, Blob | undefined>()
   for await (const session of sessions) {
+    // 空会话没有可导入的内容：本项目导入要 current_message_id 指向真实消息，DSH 导入直接报「没有消息」，
+    // 导出去只会让整份归档被拒或计入无法导入，跳过。
+    if (session.messages.length === 0) {
+      continue
+    }
     for (const message of session.messages) {
       if (message.role === 'user') {
         for (const file of message.files) {
