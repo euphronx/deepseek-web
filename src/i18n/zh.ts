@@ -109,7 +109,6 @@ export const zh = {
   settingsSafetyLevel: '安全等级',
   settingsSafetyHigh: 'high',
   settingsSafetyLow: 'low',
-  settingsSafetyNone: 'none',
   settingsLocation: '位置信息',
   settingsLocationProvince: '请选择省份/地区',
   settingsLocationCity: '请选择市',

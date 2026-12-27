@@ -11,8 +11,8 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 /** 推理强度，对应 Chat Completions 的 reasoning_effort */
 export type ReasoningEffort = 'low' | 'high' | 'max'
 
-/** 服务端内容审核档位；`none` 表示请求里不带 safety_check */
-export type SafetyLevel = 'high' | 'low' | 'none'
+/** 服务端内容审核档位；不带 safety_check 时服务端按 low 处理，所以没有单独的关闭档 */
+export type SafetyLevel = 'high' | 'low'
 
 /** 模型接受的输入类型：未声明按文本处理，数组里没有 'image' 就是明确不支持 */
 export type ModelModality = 'text' | 'image'
@@ -85,7 +85,7 @@ type Settings = {
   ttsVoice: TtsVoice
   thinking: boolean
   search: boolean
-  /** 服务端内容审核档位；none 表示不带该字段 */
+  /** 服务端内容审核档位 */
   safetyLevel: SafetyLevel
   siderCollapsed: boolean
   /** 已配置的模型供应商；至少有一个 */
@@ -308,10 +308,10 @@ const initialEffort = (): ReasoningEffort => {
   return saved === 'low' || saved === 'max' ? saved : 'high'
 }
 
-/** 安全档位：只认三个已知值，读不到或写坏了都按默认的 high 处理 */
+/** 安全档位：历史存的 none 与 low 等价（都不带 safety_check），归到 low；读不到按默认的 high */
 const initialSafetyLevel = (): SafetyLevel => {
   const saved = read(KEYS.safetyLevel)
-  return saved === 'low' || saved === 'none' ? saved : 'high'
+  return saved === 'low' || saved === 'none' ? 'low' : 'high'
 }
 
 const initialProviderList = initialProviders()
@@ -508,7 +508,7 @@ export const setSearch = (search: boolean) => {
   useSettings.setState({ search })
 }
 
-/** 内容审核档位；选了 none 之后请求里不再带 safety_check */
+/** 设置内容审核档位 */
 export const setSafetyLevel = (safetyLevel: SafetyLevel) => {
   write(KEYS.safetyLevel, safetyLevel)
   useSettings.setState({ safetyLevel })

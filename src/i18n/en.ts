@@ -113,7 +113,6 @@ export const en = {
   settingsSafetyLevel: 'Safety Level',
   settingsSafetyHigh: 'high',
   settingsSafetyLow: 'low',
-  settingsSafetyNone: 'none',
   settingsLocation: 'Location',
   settingsLocationProvince: 'Select province/region',
   settingsLocationCity: 'Select city',

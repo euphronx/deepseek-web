@@ -1099,7 +1099,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             // 下面这些是 DeepSeek 扩展，第三方端点不认识，按端点区分
             ...(deepseek
               ? {
-                  ...(safetyLevel === 'none' ? {} : { safety_check: { level: safetyLevel } }),
+                  safety_check: { level: safetyLevel },
                   tools: serverTools(initial.search ?? false),
                   ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
                 }

@@ -329,7 +329,7 @@ const TtsVoiceSetting = () => {
   )
 }
 
-/** 内容审核档位：high/low 直接发给服务端，none 表示请求里不带 safety_check */
+/** 内容审核档位：high/low 直接发给服务端 */
 const SafetyLevelSetting = () => {
   const t = useTranslate()
   const safetyLevel = useSettings((state) => state.safetyLevel)
@@ -344,7 +344,6 @@ const SafetyLevelSetting = () => {
           options={[
             { value: 'high', label: t('settingsSafetyHigh') },
             { value: 'low', label: t('settingsSafetyLow') },
-            { value: 'none', label: t('settingsSafetyNone') },
           ]}
           onChange={setSafetyLevel}
         />
