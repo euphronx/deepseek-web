@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useTranslate } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
 import {
   buildMessageVersions,
@@ -28,6 +29,8 @@ import styles from './MessageList.module.css'
 
 /** 距底部小于该值时视为在底部，流式内容增长时跟随 */
 const STICKY_THRESHOLD = 40
+/** 长对话首次打开只渲染最近这么多条消息，更早的按需加载 */
+const MESSAGE_PAGE = 24
 const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
 
 export const MessageList = ({
@@ -39,6 +42,7 @@ export const MessageList = ({
   streaming: boolean
   footer: React.ReactNode
 }) => {
+  const t = useTranslate()
   const isMobile = useIsMobile()
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -64,6 +68,38 @@ export const MessageList = ({
   const pinnedTopRef = useRef<number | null>(null)
   /** 组件自己改 scrollTop 时置位，用来在 onScroll 里区分程序滚动与用户滚动 */
   const programmaticRef = useRef(false)
+  /** 长对话只渲染最近一页（messages 的前 windowStart 条不渲染），更早的按需加载 */
+  const [renderWindow, setRenderWindow] = useState(() => ({
+    sessionId: session.id,
+    start: Math.max(0, messages.length - MESSAGE_PAGE),
+  }))
+  if (renderWindow.sessionId !== session.id) {
+    setRenderWindow({ sessionId: session.id, start: Math.max(0, messages.length - MESSAGE_PAGE) })
+  }
+  const windowStart =
+    renderWindow.sessionId === session.id
+      ? renderWindow.start
+      : Math.max(0, messages.length - MESSAGE_PAGE)
+  /** 加载更早消息前记下的滚动锚点（scrollHeight - scrollTop），渲染后据此还原位置 */
+  const prependAnchorRef = useRef<number | null>(null)
+  const loadEarlier = useCallback(() => {
+    const el = scrollRef.current
+    prependAnchorRef.current = el ? el.scrollHeight - el.scrollTop : null
+    setRenderWindow((state) => ({
+      sessionId: state.sessionId,
+      start: Math.max(0, state.start - MESSAGE_PAGE),
+    }))
+  }, [])
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    const anchor = prependAnchorRef.current
+    if (!el || anchor === null) {
+      return
+    }
+    prependAnchorRef.current = null
+    programmaticRef.current = true
+    el.scrollTop = el.scrollHeight - anchor
+  }, [windowStart])
   /** 跟随规则照 chat.deepseek.com：未占满一屏时滚到底，超过一屏就把正文顶部对齐容器顶部并停止跟随 */
   const scrollToBottom = useCallback(() => {
     const el = scrollRef.current
@@ -197,8 +233,14 @@ export const MessageList = ({
       <div ref={isMobile ? undefined : scrollRef} className={styles.container}>
         <div ref={isMobile ? scrollRef : undefined} className={styles.scroll}>
           <div ref={contentRef} className={styles.column}>
-            {messages.map((message, index) =>
-              message.role === 'user' ? (
+            {windowStart > 0 ? (
+              <button type="button" className={styles.loadEarlier} onClick={loadEarlier}>
+                {t('loadEarlierMessages', { count: Math.min(MESSAGE_PAGE, windowStart) })}
+              </button>
+            ) : null}
+            {messages.slice(windowStart).map((message, offset) => {
+              const index = windowStart + offset
+              return message.role === 'user' ? (
                 <UserMessage
                   key={message.id}
                   sessionId={session.id}
@@ -222,7 +264,7 @@ export const MessageList = ({
                   onSelectVersion={selectVersion}
                 />
               )
-            )}
+            })}
           </div>
         </div>
         {footer}

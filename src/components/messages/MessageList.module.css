@@ -39,3 +39,21 @@
   margin: 0 auto;
   padding-bottom: 24px;
 }
+
+/* 长对话顶部：按需加载更早的消息 */
+.loadEarlier {
+  display: block;
+  margin: 4px auto 16px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-markdown-small);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-bg-skeleton);
+  }
+}
