@@ -10,6 +10,15 @@
   overflow-anchor: none;
 }
 
+/* 消息区 + 右下角悬浮按钮的共同定位父级 */
+.root {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .scroll {
   display: contents;
 }
@@ -40,20 +49,35 @@
   padding-bottom: 24px;
 }
 
-/* 长对话顶部：按需加载更早的消息 */
-.loadEarlier {
-  display: block;
-  margin: 4px auto 16px;
-  padding: 6px 12px;
+/* 不在底部时右下角的「回到底部」箭头（位置参照官网：离底部 52px 内算在底部） */
+.jumpBottom {
+  position: absolute;
+  right: 24px;
+  bottom: 132px;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
-  background: none;
+  border-radius: 50%;
+  background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-secondary);
-  font: var(--dsw-font-markdown-small);
+  box-shadow:
+    inset 0 0 0 0.5px var(--dsw-alias-border-l1),
+    0 4px 12px rgba(0, 0, 0, 0.08);
   cursor: pointer;
+}
 
-  &:hover {
-    color: var(--dsw-alias-label-primary);
-    background: var(--dsw-alias-bg-skeleton);
+.jumpBottom:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+@media not all and (min-width: 768px) {
+  .jumpBottom {
+    right: 16px;
+    bottom: 112px;
   }
 }

@@ -27,6 +27,19 @@ export const IconChevronRightOutline14 = () => (
   </svg>
 )
 
+/** 向下箭头：回到底部按钮 */
+export const IconArrowDownOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M8 2.5v11M3.5 9 8 13.5 12.5 9"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
 export const IconCloseFill14 = () => (
   <svg width={14} height={14} viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
