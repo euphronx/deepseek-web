@@ -3,7 +3,14 @@ import { resizeUploadImage } from '../../utils/resizeUploadImage.js'
 import { getApiBaseUrl, type ApiConnection } from '../settings.js'
 import { readChatChunk } from './parseChunk.js'
 import { readServerSentEvents } from './sse.js'
-import type { ApiErrorBody, ChatChunk, ChatRequest, FileObject, FilePurpose } from './types.js'
+import type {
+  ApiErrorBody,
+  ChatChunk,
+  ChatRequest,
+  FileList,
+  FileObject,
+  FilePurpose,
+} from './types.js'
 
 /** 构建期注入的默认 API 地址；实际请求地址由设置里的端点决定 */
 export const API_ORIGIN = __API_ORIGIN__
@@ -129,6 +136,50 @@ export const deleteFile = async (connection: ApiConnection, fileId: string): Pro
     method: 'DELETE',
     headers: authHeaders(connection.apiKey),
   })
+}
+
+/** Files 列表的查询参数：limit 1–1000（默认 1000），按 created_at 排序，after 为上一页的 last_id */
+export type FileListParams = {
+  limit?: number
+  order?: 'asc' | 'desc'
+  after?: string
+  purpose?: FilePurpose
+}
+
+/** GET /files：当前 API Key 账号下的文件列表（与本地会话无关），OpenAI 兼容的分页形态 */
+export const listFiles = async (
+  connection: ApiConnection,
+  params: FileListParams = {},
+  signal?: AbortSignal
+): Promise<FileList> => {
+  const query = new URLSearchParams()
+  query.set('limit', String(params.limit ?? 100))
+  query.set('order', params.order ?? 'desc')
+  if (params.purpose !== undefined) {
+    query.set('purpose', params.purpose)
+  }
+  if (params.after !== undefined) {
+    query.set('after', params.after)
+  }
+  const response = await request(`${connection.baseUrl}/files?${query.toString()}`, {
+    method: 'GET',
+    headers: authHeaders(connection.apiKey),
+    signal,
+  })
+  const body: unknown = await response.json().catch(() => {
+    throw new ApiError('protocol', { key: 'serverFilesBadResponse' })
+  })
+  if (typeof body !== 'object' || body === null || !Array.isArray((body as FileList).data)) {
+    throw new ApiError('protocol', { key: 'serverFilesBadResponse' })
+  }
+  const list = body as FileList
+  return {
+    object: 'list',
+    data: list.data.filter((item) => item !== null && typeof item.id === 'string'),
+    first_id: typeof list.first_id === 'string' ? list.first_id : null,
+    last_id: typeof list.last_id === 'string' ? list.last_id : null,
+    has_more: list.has_more === true,
+  }
 }
 
 /**

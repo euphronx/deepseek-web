@@ -390,6 +390,15 @@ export type FileObject = {
   purpose: FilePurpose
 }
 
+/** GET /files 的响应（OpenAI 兼容列表）：一页文件、分页游标与是否还有下一页 */
+export type FileList = {
+  object: 'list'
+  data: FileObject[]
+  first_id: string | null
+  last_id: string | null
+  has_more: boolean
+}
+
 /** 非 2xx 响应体；流中出现只含 error 的帧时同样按此解析 */
 export type ApiErrorBody = {
   error: {

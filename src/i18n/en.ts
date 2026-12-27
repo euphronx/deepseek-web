@@ -117,6 +117,19 @@ export const en = {
   sessionBatchDeletingToast: 'Deleting',
   selectedChatEmpty: "The selected chats are empty. Couldn't pin them",
   selectedSessionDeletedToast: 'The selected chats have been deleted',
+  serverFilesTitle: 'Server files',
+  serverFilesDescription:
+    'All files stored under the current API key. Deleting only affects the server: local chats that still use a deleted file will re-upload their local copy on the next send.',
+  serverFilesRefresh: 'Refresh',
+  serverFilesLoading: 'Loading server files…',
+  serverFilesEmpty: 'No files on the server',
+  serverFilesLoadFailed: 'Failed to load: {message}',
+  serverFilesUnauthorized: 'The API key is invalid or not allowed to list files',
+  serverFilesBadResponse: 'The server returned an unexpected file list',
+  serverFilesRetry: 'Retry',
+  serverFilesDeleteTitle: 'Delete this server file?',
+  serverFilesDeleteDescription:
+    '"{name}" will be permanently deleted from the server. Local chats still using it will re-upload their local copy on the next send.',
   commonNetworkErrorToast: 'Network Error. Please check your network status.',
   replyInvalidApiKey:
     'The API Key is invalid or has been deleted. Please replace it and try again.',

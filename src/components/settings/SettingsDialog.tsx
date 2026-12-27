@@ -50,6 +50,7 @@ import { Modal } from '../base/Modal.js'
 import { Select } from '../base/Select.js'
 import { showToast } from '../base/toastState.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
+import { ServerFiles } from './ServerFiles.js'
 import styles from './Settings.module.css'
 
 export const SettingsDialog = () => {
@@ -122,6 +123,7 @@ const SettingsContent = ({
             <>
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
               <ExportHistory disabled={historyBusy} />
+              <ServerFiles disabled={historyBusy} />
               <SettingCell
                 label={t('deleteAllSessions')}
                 status={null}
