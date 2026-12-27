@@ -17,6 +17,17 @@ export type SafetyLevel = 'high' | 'low'
 /** 模型接受的输入类型：未声明按文本处理，数组里没有 'image' 就是明确不支持 */
 export type ModelModality = 'text' | 'image'
 
+/** 模型单价：每百万 token 的标准价（高峰时段价，空闲时段减半），只带一种币种 */
+export type ModelPricing = {
+  currency: 'CNY' | 'USD'
+  /** 输入 / 缓存命中 */
+  cacheHitInput: number
+  /** 输入 / 缓存未命中 */
+  cacheMissInput: number
+  /** 输出（含思考） */
+  output: number
+}
+
 /** 一个模型：`id` 发给 API，`name` 只用于显示；能力字段未声明时继承 provider 默认 */
 export type ModelProfile = {
   /** 模型标识，如 deepseek-flash */
@@ -31,6 +42,8 @@ export type ModelProfile = {
   inputModalities?: ModelModality[]
   /** 该模型支持的推理强度，由弱到强；空表示不支持深度思考 */
   reasoningEfforts?: ReasoningEffort[]
+  /** 计价单价；未填时只显示用量、不显示金额（第三方模型默认没有） */
+  pricing?: ModelPricing
 }
 
 /** 一个模型供应商：端点 + 凭据 + 输入模态默认值；容量属于模型，不在这里设 */
@@ -50,6 +63,12 @@ export type ModelProvider = {
 /** 全部推理强度，由弱到强 */
 export const ALL_EFFORTS: ReasoningEffort[] = ['low', 'high', 'max']
 
+/** DeepSeek 官方标准价（高峰时段，元 / 百万 token）：缓存命中输入、未命中输入、输出 */
+const OFFICIAL_PRICING: Record<string, ModelPricing> = {
+  'deepseek-flash': { currency: 'CNY', cacheHitInput: 0.04, cacheMissInput: 2, output: 8 },
+  'deepseek-v4-pro': { currency: 'CNY', cacheHitInput: 0.3, cacheMissInput: 9, output: 27 },
+}
+
 /** 内置 provider：DeepSeek 官方，开箱即用 */
 export const DEFAULT_PROVIDER: ModelProvider = {
   id: 'deepseek',
@@ -67,6 +86,7 @@ export const DEFAULT_PROVIDER: ModelProvider = {
       maxTokens: 393_216,
       inputModalities: ['text', 'image'],
       reasoningEfforts: ALL_EFFORTS,
+      pricing: OFFICIAL_PRICING['deepseek-flash'],
     },
   ],
 }
@@ -195,6 +215,27 @@ const readEfforts = (value: unknown): ReasoningEffort[] | undefined => {
 const readString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined
 
+/** 读模型单价：只收 CNY/USD 与非负有限数，格式不对按未填处理 */
+const readPricing = (value: unknown): ModelPricing | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined
+  }
+  const item = value as Record<string, unknown>
+  const currency = item.currency === 'CNY' || item.currency === 'USD' ? item.currency : undefined
+  const rates = [item.cacheHitInput, item.cacheMissInput, item.output]
+  const valid = rates.every(
+    (rate) => typeof rate === 'number' && Number.isFinite(rate) && rate >= 0
+  )
+  return currency && valid
+    ? {
+        currency,
+        cacheHitInput: item.cacheHitInput as number,
+        cacheMissInput: item.cacheMissInput as number,
+        output: item.output as number,
+      }
+    : undefined
+}
+
 /** 把一个模型收敛成合法值；id 缺失的条目返回 null 由调用方丢弃 */
 const normalizeModel = (value: unknown): ModelProfile | null => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -212,6 +253,7 @@ const normalizeModel = (value: unknown): ModelProfile | null => {
     maxTokens: readPositiveInt(item.maxTokens),
     inputModalities: readModalities(item.inputModalities),
     reasoningEfforts: readEfforts(item.reasoningEfforts),
+    pricing: readPricing(item.pricing),
   }
 }
 
@@ -268,8 +310,9 @@ const initialProviders = (): ModelProvider[] => {
                           maxTokens: model.maxTokens ?? presets.maxTokens,
                           inputModalities: model.inputModalities ?? presets.inputModalities,
                           reasoningEfforts: model.reasoningEfforts ?? presets.reasoningEfforts,
+                          pricing: model.pricing ?? presets.pricing,
                         }
-                      : model
+                      : { ...model, pricing: model.pricing ?? OFFICIAL_PRICING[model.id] }
                   }),
                 }
               : provider

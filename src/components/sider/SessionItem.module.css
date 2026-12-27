@@ -39,6 +39,98 @@
   line-height: 18px;
 }
 
+/* 多选模式（照官方）：整项左对齐，标题前 20px 圆形勾选框，进出有宽度 + 淡入淡出动画 */
+.item.selecting {
+  justify-content: flex-start;
+}
+
+.selectMark {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  pointer-events: none;
+  width: 20px;
+  margin-right: 10px;
+  opacity: 1;
+}
+
+.item.entering .selectMark {
+  animation:
+    selectMarkInWidth 0.2s var(--ds-ease-out, ease-out),
+    selectMarkInOpacity 0.2s var(--ds-ease-in, ease-in);
+}
+
+.item.exiting .selectMark {
+  animation:
+    selectMarkOutWidth 0.2s var(--ds-ease-in, ease-in) forwards,
+    selectMarkOutOpacity 0.2s var(--ds-ease-out, ease-out) forwards;
+}
+
+@keyframes selectMarkInWidth {
+  0% {
+    width: 0;
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+
+@keyframes selectMarkInOpacity {
+  0% {
+    opacity: 0;
+  }
+}
+
+@keyframes selectMarkOutWidth {
+  to {
+    width: 0;
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+
+@keyframes selectMarkOutOpacity {
+  to {
+    opacity: 0;
+  }
+}
+
+/* 官方 design-system 的圆形 checkbox：20px、1.5px 内描边，选中填主色、勾号 200ms 缩放淡入 */
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--dsw-alias-border-l3);
+  color: var(--dsw-alias-label-primary-inverted);
+  transition:
+    background-color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, ease-in-out),
+    box-shadow var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, ease-in-out);
+}
+
+.checkbox svg {
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, ease-in-out),
+    transform var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, ease-in-out);
+}
+
+.checkboxChecked {
+  background-color: var(--dsw-alias-button-primary-fill);
+  box-shadow: inset 0 0 0 1.5px transparent;
+}
+
+.checkboxChecked svg {
+  opacity: 1;
+  transform: scale(1);
+}
+
 /* 菜单以这里的按钮为定位锚点，必须保持有盒子：display:none 会让 getBoundingClientRect 全为 0，菜单跳到左上角 */
 .action {
   display: flex;

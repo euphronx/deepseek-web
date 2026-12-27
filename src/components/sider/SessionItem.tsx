@@ -2,15 +2,23 @@ import clsx from 'clsx'
 import { memo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import {
+  IconCheckOutline16,
   IconCopyOutline16,
   IconDownloadOutline16,
   IconEditOutline16,
   IconEllipsisOutline16,
+  IconMultiSelectOutline16,
   IconPinOutline16,
   IconTrashOutline16,
   IconUnpinOutline16,
 } from '../base/icons.js'
-import { renameSession, selectSession, togglePinSession } from '../../services/chat/store.js'
+import {
+  enterSelection,
+  renameSession,
+  selectSession,
+  togglePinSession,
+  toggleSelection,
+} from '../../services/chat/store.js'
 import { exportConversation } from '../../services/chat/backup.js'
 import { copyText } from '../../utils/clipboard.js'
 import type { SessionSummary } from '../../services/chat/types.js'
@@ -23,10 +31,20 @@ import styles from './SessionItem.module.css'
 export const SessionItem = memo(function SessionItem({
   session,
   active,
+  selecting,
+  selected,
+  entering,
+  exiting,
   onDelete,
 }: {
   session: SessionSummary
   active: boolean
+  selecting: boolean
+  selected: boolean
+  /** 刚进入多选模式：勾选框做滑出动画 */
+  entering: boolean
+  /** 正在退出多选模式：勾选框做收起动画 */
+  exiting: boolean
   onDelete: () => void
 }) {
   const t = useTranslate()
@@ -60,14 +78,34 @@ export const SessionItem = memo(function SessionItem({
 
   return (
     <div
-      className={clsx(styles.item, active && styles.active)}
+      className={clsx(
+        styles.item,
+        active && !selecting && styles.active,
+        selecting && styles.selecting,
+        selecting && entering && styles.entering,
+        selecting && exiting && styles.exiting
+      )}
       onClick={() => {
+        if (selecting) {
+          if (toggleSelection(session.id) === 'max') {
+            showToast({ key: 'sessionBatchMaxSelectToast' })
+          }
+          return
+        }
         selectSession(session.id)
         closeMobileSider()
       }}
     >
+      {selecting ? (
+        <span className={styles.selectMark}>
+          <span className={clsx(styles.checkbox, selected && styles.checkboxChecked)}>
+            <IconCheckOutline16 />
+          </span>
+        </span>
+      ) : null}
       <div className={styles.title}>{displayTitle}</div>
-      <div className={styles.action} onClick={(event) => event.stopPropagation()}>
+      {selecting ? null : (
+        <div className={styles.action} onClick={(event) => event.stopPropagation()}>
         <Menu
           options={[
             {
@@ -81,6 +119,12 @@ export const SessionItem = memo(function SessionItem({
               label: t(session.pinned ? 'sessionItemMenuUnpinOption' : 'sessionItemMenuPinOption'),
               icon: session.pinned ? <IconUnpinOutline16 /> : <IconPinOutline16 />,
               onSelect: () => togglePinSession(session.id),
+            },
+            {
+              key: 'select',
+              label: t('sessionBatchEntryButton'),
+              icon: <IconMultiSelectOutline16 />,
+              onSelect: () => enterSelection(session.id),
             },
             {
               key: 'copy-id',
@@ -115,7 +159,8 @@ export const SessionItem = memo(function SessionItem({
             <IconButton icon={<IconEllipsisOutline16 />} aria-label={t('more')} onClick={toggle} />
           )}
         </Menu>
-      </div>
+        </div>
+      )}
     </div>
   )
 })

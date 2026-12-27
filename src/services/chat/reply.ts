@@ -13,7 +13,9 @@ import type {
   WebFetchToolResultBlock,
 } from '../api/types.js'
 import { toBlocks } from '../api/toolCalls.js'
+import type { ModelPricing } from '../settings.js'
 import { buildSystemPrompt } from './prompt.js'
+import { usageCost } from './usageCost.js'
 import type {
   AssistantMessage,
   FileAttachment,
@@ -75,6 +77,8 @@ export type StreamState = {
   stopReason?: StopReason
   /** 末块携带的会话标题 */
   title?: string
+  /** 本次请求之前已累计的用量（续写 / 多轮）；chunk.usage 只代表本次请求，加在它上面 */
+  usageBase?: MessageUsage
 }
 
 export const createStreamState = (): StreamState => ({
@@ -99,6 +103,40 @@ const toUsage = (usage: ChatUsage): MessageUsage => ({
       }
     : {}),
 })
+
+/** 两次请求的用量相加；花费在回复结束时按新总量重算，不沿用旧值 */
+const addUsage = (base: MessageUsage, extra: MessageUsage): MessageUsage => ({
+  input_tokens: base.input_tokens + extra.input_tokens,
+  cache_creation_input_tokens: base.cache_creation_input_tokens + extra.cache_creation_input_tokens,
+  cache_read_input_tokens: base.cache_read_input_tokens + extra.cache_read_input_tokens,
+  output_tokens: base.output_tokens + extra.output_tokens,
+  ...(base.server_tool_use || extra.server_tool_use
+    ? {
+        server_tool_use: {
+          web_search_requests:
+            (base.server_tool_use?.web_search_requests ?? 0) +
+            (extra.server_tool_use?.web_search_requests ?? 0),
+          tool_search:
+            (base.server_tool_use?.tool_search ?? 0) + (extra.server_tool_use?.tool_search ?? 0),
+        },
+      }
+    : {}),
+})
+
+/** 回复结束时按当时的模型单价把花费写进用量快照；存进消息后改价不影响历史 */
+export const withUsageCost = (reply: AssistantMessage, pricing?: ModelPricing): AssistantMessage => {
+  if (!reply.usage || !pricing) {
+    return reply
+  }
+  return {
+    ...reply,
+    usage: {
+      ...reply.usage,
+      cost: usageCost(reply.usage, pricing, Date.now()),
+      currency: pricing.currency,
+    },
+  }
+}
 
 const FINISH_REASONS: Record<string, StopReason> = {
   stop: 'end_turn',
@@ -261,7 +299,9 @@ export const applyEvent = (
   const choice = chunk.choices[0]
   let updated: AssistantMessage = reply.status === 'streaming' ? reply : { ...reply, status: 'streaming' }
   if (chunk.usage) {
-    updated = { ...updated, usage: toUsage(chunk.usage) }
+    const next = toUsage(chunk.usage)
+    // chunk.usage 是本次请求的累计值；之前请求（续写 / 多轮）的用量另存一份再加
+    updated = { ...updated, usage: state.usageBase ? addUsage(state.usageBase, next) : next }
   }
   if (!choice) {
     return updated

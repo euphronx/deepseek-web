@@ -1,20 +1,15 @@
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo } from 'react'
-import {
-  IconRefreshOutline16,
-  IconShareOutline16,
-  IconWarningOutline16,
-} from '../base/icons.js'
+import { IconRefreshOutline16, IconWarningOutline16 } from '../base/icons.js'
 import { describeReply } from '../../services/chat/describe.js'
 import { isDeepSeekProvider, useSettings } from '../../services/settings.js'
 import { canContinueReply } from '../../services/chat/reply.js'
 import { continueReply, regenerateReply } from '../../services/chat/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
-import { copyText as writeClipboard } from '../../utils/clipboard.js'
-import { showToast } from '../base/toastState.js'
 import { openSettings } from '../settings/settingsDialogState.js'
+import { UsageBreakdown } from './UsageBreakdown.js'
 import { IconButton } from '../base/IconButton.js'
 import { Button } from '../base/Button.js'
 import { Markdown } from '../markdown/Markdown.js'
@@ -58,6 +53,18 @@ export const AssistantMessage = memo(function AssistantMessage({
     const provider =
       state.providers.find((item) => item.id === state.activeProviderId) ?? state.providers[0]
     return provider ? isDeepSeekProvider(provider) : true
+  })
+  /** 用量弹层要的模型信息（单价 + 上下文窗口）：优先找这条回复用的模型，找不到再用当前模型 */
+  const usageModel = useSettings((state) => {
+    const model = state.providers
+      .flatMap((provider) => provider.models)
+      .find((item) => item.id === message.model)
+    return (
+      model ??
+      state.providers
+        .find((provider) => provider.id === state.activeProviderId)
+        ?.models.find((item) => item.id === state.activeModelId)
+    )
   })
   const notice = streaming ? null : describeReply(message)
   // 安全拒绝：已下发的思考与正文按协议丢弃，只显示模板答复。
@@ -170,21 +177,14 @@ export const AssistantMessage = memo(function AssistantMessage({
               }}
             />
             {responseText && !refused ? (
-              <>
-                <ReadAloudButton messageId={message.id} text={responseText} />
-                <IconButton
-                  icon={<IconShareOutline16 />}
-                  tooltip={t('share')}
-                  tooltipPlacement="bottom"
-                  onClick={async () => {
-                    if (await writeClipboard(responseText)) {
-                      showToast({ key: 'copied' })
-                    } else {
-                      showToast({ key: 'copyFailed' })
-                    }
-                  }}
-                />
-              </>
+              <ReadAloudButton messageId={message.id} text={responseText} />
+            ) : null}
+            {message.usage?.cost !== undefined && message.usage.currency ? (
+              <UsageBreakdown
+                usage={message.usage}
+                pricing={usageModel?.pricing}
+                contextWindow={usageModel?.contextWindow}
+              />
             ) : null}
           </div>
           {isLast && supportsExtensions && canContinueReply(message) ? (

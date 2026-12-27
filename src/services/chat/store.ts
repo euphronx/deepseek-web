@@ -40,6 +40,7 @@ import {
   hasReplyContent,
   settleReply,
   toRequestMessages,
+  withUsageCost,
 } from './reply.js'
 import {
   toSessionSummary,
@@ -86,6 +87,8 @@ type ChatState = {
   activeId: string | null
   /** 正在生成回复的会话 */
   streaming: Record<string, AbortController>
+  /** 会话多选：非 null 表示处于选择模式，值为已选会话 id；null 表示普通模式 */
+  selection: Set<string> | null
 }
 
 export const useChatStore = create<ChatState>(() => ({
@@ -98,7 +101,11 @@ export const useChatStore = create<ChatState>(() => ({
   sessionSaveErrors: {},
   activeId: null,
   streaming: {},
+  selection: null,
 }))
+
+/** 会话多选一次最多选 99 个（官方限制） */
+export const MAX_SELECTED_SESSIONS = 99
 
 const { getState: get, setState: set } = useChatStore
 
@@ -483,6 +490,35 @@ export const selectSession = (id: string) => {
     void ensureSessionLoaded(id)
     trimSessionCache()
   }
+}
+
+/** 进入会话多选模式；从某条会话的菜单进入时同时选中它 */
+export const enterSelection = (id?: string) => {
+  if (get().importingHistory) {
+    return
+  }
+  set({ selection: new Set(id ? [id] : []) })
+}
+
+export const exitSelection = () => set({ selection: null })
+
+/** 多选模式下点会话 = 切换选中；到达 99 上限时返回 'max' 由界面提示 */
+export const toggleSelection = (id: string): 'max' | undefined => {
+  const selection = get().selection
+  if (!selection) {
+    return undefined
+  }
+  if (selection.has(id)) {
+    const next = new Set(selection)
+    next.delete(id)
+    set({ selection: next })
+    return undefined
+  }
+  if (selection.size >= MAX_SELECTED_SESSIONS) {
+    return 'max'
+  }
+  set({ selection: new Set(selection).add(id) })
+  return undefined
 }
 
 export const renameSession = (id: string, title: string) => {
@@ -1110,6 +1146,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           Boolean(prepared.prefix?.prefix)
         )
         const streamState = createStreamState()
+        // 续写时 reply 带着上一次的用量；本次请求的 usage 要在它上面累加
+        streamState.usageBase = reply.usage
         /** 本轮请求是否带 title，用于诊断 */
         const requestedTitle = titleRequests.has(controller)
         /** 本轮是否真的收到过思考内容；用于诊断「开了深度思考却没有思考」 */
@@ -1211,6 +1249,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     titleRequests.delete(controller)
     streamFlushes.delete(sessionId)
     cancelAnimationFrame(frame)
+    // 回复结束：按这次请求的模型单价把花费写进用量快照
+    reply = withUsageCost(reply, modelProfile.pricing)
     updateReply(sessionId, reply)
     set((state) => ({
       streaming: Object.fromEntries(

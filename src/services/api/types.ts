@@ -363,6 +363,10 @@ export type MessageUsage = {
   output_tokens: number
   /** 计费的搜索与抓取次数 */
   server_tool_use?: { web_search_requests: number; tool_search: number }
+  /** 本条回复结束时的花费：回复结束时按当时单价算一次，之后改价不影响历史 */
+  cost?: number
+  /** cost 的币种，取自结束时的模型单价 */
+  currency?: 'CNY' | 'USD'
 }
 
 /** 本地回复里的内容块，界面与归档共用 */

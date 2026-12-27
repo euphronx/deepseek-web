@@ -178,6 +178,162 @@
   height: 64px;
 }
 
+/* 多选模式（照官方）：列表头与底部操作条都和普通态叠在同一个 grid 槽里做 0.2s 淡入淡出 */
+.swapSlots {
+  display: grid;
+  flex-shrink: 0;
+}
+
+.swapBottom {
+  height: 64px;
+  margin-top: auto;
+}
+
+.fadeSlot {
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.fadeIn {
+  animation: siderFadeIn 0.2s var(--ds-ease-in-out, ease-in-out);
+}
+
+.fadeOut {
+  opacity: 0;
+  pointer-events: none;
+  animation: siderFadeOut 0.2s var(--ds-ease-in-out, ease-in-out);
+}
+
+@keyframes siderFadeIn {
+  0% {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes siderFadeOut {
+  0% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+/* 多选列表头：左标题（无选中时「选择对话」，有选中时「已选择 N 个对话」）+ 右侧 28px 圆形关闭按钮 */
+.selectHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 100%;
+  height: var(--sider-top-slot-height, 40px);
+  padding: 0 0 0 10px;
+}
+
+.selectTitle {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.selectClose {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  outline: none;
+  background-color: var(
+    --dsw-alias-button-floating-fill,
+    var(--dsw-alias-button-elevated-fill, transparent)
+  );
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.selectClose:hover {
+  background-color: var(
+    --dsw-alias-button-floating-hover,
+    var(--dsw-alias-interactive-bg-hover)
+  );
+}
+
+.selectClose svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* 底部批量操作条：两个等宽文字按钮（置顶/取消置顶 随选中项状态切换 + 删除），中间 1px 分隔线 */
+.batchBar {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 62px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.batchAction {
+  display: flex;
+  flex: 1;
+  height: 100%;
+}
+
+.batchButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex: 1;
+  gap: 8px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.batchButton:disabled {
+  color: var(--dsw-alias-label-caption);
+  cursor: default;
+}
+
+.batchDanger {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.batchSeparator {
+  flex-shrink: 0;
+  width: 1px;
+  height: 24px;
+  background-color: var(--dsw-alias-border-l1);
+}
+
 .settings {
   display: flex;
   align-items: center;
