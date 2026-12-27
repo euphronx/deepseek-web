@@ -1,7 +1,21 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import clsx from 'clsx'
+import {
+  cloneElement,
+  isValidElement,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type Ref,
+} from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslate } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
-import { IconArrowDownOutline16 } from '../base/icons.js'
+import { IconChevronDownOutline14 } from '../base/icons.js'
 import {
   buildMessageVersions,
   getVisibleMessages,
@@ -81,6 +95,18 @@ export const MessageList = ({
   const isMobile = useIsMobile()
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
+  const footerRef = useRef<HTMLDivElement>(null)
+  /**
+   * 滚动按钮要挂进输入区容器里（官方：按钮在输入框正上方、右缘与输入框对齐，输入框长高时跟着上移）。
+   * footer 是输入区那个 div，补个 ref 当 portal 的目标；用 useMemo 保持元素身份，避免滚动时重渲染输入框。
+   */
+  const footerNode = useMemo(
+    () =>
+      isValidElement(footer)
+        ? cloneElement(footer as ReactElement<{ ref?: Ref<HTMLDivElement> }>, { ref: footerRef })
+        : footer,
+    [footer]
+  )
   const stickyRef = useRef(true)
   const scrollTopRef = useRef(0)
   const restoreScrollRef = useRef<{ messageId: string; top: number } | null>(null)
@@ -116,6 +142,22 @@ export const MessageList = ({
   const [range, setRange] = useState({ start: 0, end: -1 })
   /** 不在底部时显示回到底部按钮 */
   const [showJump, setShowJump] = useState(false)
+  /** 官方：生成中按钮外圈有旋转光晕，生成结束后淡出（400ms 后移除） */
+  const [halo, setHalo] = useState<'hidden' | 'active' | 'fading'>('hidden')
+  useEffect(() => {
+    if (streaming) {
+      setHalo('active')
+      return
+    }
+    setHalo((state) => (state === 'active' ? 'fading' : state))
+  }, [streaming])
+  useEffect(() => {
+    if (halo !== 'fading') {
+      return
+    }
+    const timer = setTimeout(() => setHalo('hidden'), 400)
+    return () => clearTimeout(timer)
+  }, [halo])
   const lastMessageIdRef = useRef(lastMessageId)
   lastMessageIdRef.current = lastMessageId
   const countRef = useRef(messages.length)
@@ -428,19 +470,30 @@ export const MessageList = ({
               <div style={{ height: bottomSpace }} aria-hidden />
             </div>
           </div>
-          {footer}
+          {footerNode}
         </div>
-        {showJump ? (
-          <button
-            type="button"
-            className={styles.jumpBottom}
-            aria-label={t('scrollToBottomButton')}
-            title={t('scrollToBottomButton')}
-            onClick={jumpToBottom}
-          >
-            <IconArrowDownOutline16 />
-          </button>
-        ) : null}
+        {showJump && footerRef.current
+          ? createPortal(
+              <div
+                className={clsx(
+                  styles.jumpBottom,
+                  halo !== 'hidden' && styles.jumpHalo,
+                  halo === 'fading' && styles.jumpHaloFade
+                )}
+              >
+                <button
+                  type="button"
+                  className={styles.jumpButton}
+                  aria-label={t('scrollToBottomButton')}
+                  title={t('scrollToBottomButton')}
+                  onClick={jumpToBottom}
+                >
+                  <IconChevronDownOutline14 />
+                </button>
+              </div>,
+              footerRef.current
+            )
+          : null}
       </div>
     </ScrollToBottomContext.Provider>
   )

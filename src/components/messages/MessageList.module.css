@@ -50,34 +50,118 @@
 }
 
 /* 不在底部时右下角的「回到底部」箭头（位置参照官网：离底部 52px 内算在底部） */
+/* 官方位置：挂在输入区容器（footer，position: sticky/relative）里，bottom:100% 在输入框正上方、20px 间距，右缘 12px */
 .jumpBottom {
   position: absolute;
-  right: 24px;
-  bottom: 132px;
+  right: 12px;
+  bottom: 100%;
+  margin-bottom: 20px;
   z-index: 11;
+}
+
+/* 官方 ds-button：floating outlinedNeutral + shape circle —— 34px 圆、1px border-l2、floating 底色、lv3 阴影、14px chevron */
+.jumpButton {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  position: relative;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 50%;
-  background: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-secondary);
-  box-shadow:
-    inset 0 0 0 0.5px var(--dsw-alias-border-l1),
-    0 4px 12px rgba(0, 0, 0, 0.08);
-  cursor: pointer;
-}
-
-.jumpBottom:hover {
+  outline: none;
+  background-color: var(
+    --dsw-alias-button-floating-fill,
+    var(--dsw-alias-button-elevated-fill, transparent)
+  );
   color: var(--dsw-alias-label-primary);
+  box-shadow:
+    0 0 1px 0 rgba(0, 0, 0, 0.2),
+    0 0 4px 0 rgba(0, 0, 0, 0.02),
+    0 12px 32px 0 rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+  transition:
+    color var(--ds-transition-duration-slow, 0.3s) var(--ds-ease-in-out, ease-in-out),
+    opacity var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, ease-in-out);
 }
 
-@media not all and (min-width: 768px) {
-  .jumpBottom {
-    right: 16px;
-    bottom: 112px;
+.jumpButton:hover {
+  background-color: var(
+    --dsw-alias-button-floating-hover,
+    var(--dsw-alias-interactive-bg-hover)
+  );
+}
+
+.jumpButton svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+/* 官方光晕（halo）：生成中按钮外圈的 1.5px 圆锥渐变环，2s 匀速旋转；停战后 0.3s 淡出，400ms 后移除 */
+.jumpHalo {
+  --halo-ring-width: 1.5px;
+  --halo-color: var(--dsw-alias-brand-primary);
+}
+
+.jumpHalo::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: var(--halo-ring-width);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.3s;
+  background:
+    radial-gradient(circle 0.75px at 50% 0.75px, var(--halo-color) 0.65px, transparent 0.75px),
+    conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      color-mix(in srgb, var(--halo-color) 10%, transparent) 54deg,
+      color-mix(in srgb, var(--halo-color) 75%, transparent) 216deg,
+      var(--halo-color) 360deg
+    );
+  -webkit-mask-image: linear-gradient(#fff 0, #fff 0), linear-gradient(#fff 0, #fff 0);
+  mask-image: linear-gradient(#fff 0, #fff 0), linear-gradient(#fff 0, #fff 0);
+  -webkit-mask-position: 0 0, 0 0;
+  mask-position: 0 0, 0 0;
+  -webkit-mask-size: auto, auto;
+  mask-size: auto, auto;
+  -webkit-mask-repeat: repeat, repeat;
+  mask-repeat: repeat, repeat;
+  -webkit-mask-clip: content-box, border-box;
+  mask-clip: content-box, border-box;
+  -webkit-mask-origin: content-box, border-box;
+  mask-origin: content-box, border-box;
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: jumpHaloSpin 2s linear infinite;
+}
+
+.jumpHaloFade::before {
+  opacity: 0;
+}
+
+@keyframes jumpHaloSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jumpHalo::before {
+    animation: none;
   }
 }
